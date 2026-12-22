@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { getAllAnimesPaginated, getTopWatchedAnimes } from "@/lib/animeService";
+import { getAllAnimes, getAllAnimesPaginated, getTopWatchedAnimes } from "@/lib/animeService";
 import { Star } from "lucide-react";
 import { FilterDropdown } from "@/components/FilterDropdown";
 import { Pagination } from "@/components/Pagination";
@@ -17,17 +17,32 @@ export const dynamic = "force-dynamic";
 export default async function AnimeListPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ page?: string }>;
+  searchParams?: Promise<{ page?: string; q?: string }>;
 }) {
   const params = await searchParams;
   const currentPage = Math.max(1, parseInt(params?.page || "1", 10));
+  const searchQuery = (params?.q || "").trim();
   
   const [paginatedData, topRated] = await Promise.all([
     getAllAnimesPaginated(currentPage, 18),
     getTopWatchedAnimes(10),
   ]);
 
-  const { items: allAnimes, totalPages, totalCount } = paginatedData;
+  const { items: pagedAnimes, totalPages, totalCount: pagedCount } = paginatedData;
+  const searchedAnimes = searchQuery ? await getAllAnimes() : [];
+  const matchedAnimes = searchQuery
+    ? searchedAnimes.filter((item) => {
+        const haystack = `${item.title} ${item.japaneseTitle || ""} ${item.slug}`.toLowerCase();
+        return haystack.includes(searchQuery.toLowerCase());
+      })
+    : [];
+  const allAnimes = searchQuery
+    ? matchedAnimes.slice((currentPage - 1) * 18, currentPage * 18)
+    : pagedAnimes;
+  const totalCount = searchQuery ? matchedAnimes.length : pagedCount;
+  const resolvedTotalPages = searchQuery
+    ? Math.max(1, Math.ceil(totalCount / 18))
+    : totalPages;
 
   return (
     <div className="space-y-8">
@@ -105,7 +120,9 @@ export default async function AnimeListPage({
 
           {/* Results count & Sorting */}
           <div className="flex items-center justify-between text-xs text-zinc-400">
-            <span className="font-mono">عرض 18 من {totalCount} نتيجة (الصفحة {currentPage} من {totalPages})</span>
+            <span className="font-mono">
+              {searchQuery ? `نتائج البحث عن "${searchQuery}"` : `عرض 18 من ${totalCount} نتيجة`} ({totalCount} نتيجة، الصفحة {currentPage} من {resolvedTotalPages})
+            </span>
             <div className="flex items-center gap-2">
               <span>ترتيب حسب:</span>
               <select className="bg-[#181b28] border border-zinc-800 rounded-lg px-2.5 py-1 text-xs text-zinc-300 focus:outline-none">
@@ -158,7 +175,11 @@ export default async function AnimeListPage({
           </div>
 
           {/* Pagination Component matching WitAnime */}
-          <Pagination currentPage={currentPage} totalPages={totalPages} basePath="/anime" />
+          <Pagination
+            currentPage={currentPage}
+            totalPages={resolvedTotalPages}
+            basePath={searchQuery ? `/anime?q=${encodeURIComponent(searchQuery)}` : "/anime"}
+          />
 
         </main>
 

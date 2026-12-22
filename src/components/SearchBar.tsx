@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { Search, Loader2, Star, X } from "lucide-react";
 
 interface AnimeResult {
@@ -23,6 +24,7 @@ export const SearchBar = () => {
   const [loading, setLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -58,9 +60,18 @@ export const SearchBar = () => {
     return () => clearTimeout(timer);
   }, [query]);
 
+  const submitSearch = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const trimmedQuery = query.trim();
+    if (!trimmedQuery) return;
+
+    setIsOpen(false);
+    router.push(`/anime?q=${encodeURIComponent(trimmedQuery)}`);
+  };
+
   return (
     <div ref={wrapperRef} className="relative w-full max-w-xs sm:w-72">
-      <div className="relative">
+      <form className="relative" onSubmit={submitSearch}>
         <input
           type="text"
           value={query}
@@ -77,13 +88,14 @@ export const SearchBar = () => {
 
         {query && !loading && (
           <button
+            type="button"
             onClick={() => { setQuery(""); setIsOpen(false); }}
             className="absolute left-3 top-2.5 text-gray-400 hover:text-white"
           >
             <X className="w-3.5 h-3.5" />
           </button>
         )}
-      </div>
+      </form>
 
       {/* Dropdown Results */}
       {isOpen && (
