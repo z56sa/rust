@@ -1,0 +1,41 @@
+{
+  "name": "risto-anime-app",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "import-episodes": "node scripts/import-episodes.mjs",
+    "sync-slayer": "node scripts/sync-slayer.mjs",
+    "build-id-maps": "node scripts/build-id-maps.mjs",
+    "render-build": "npm install && npm run build",
+    "render-start": "next start -p 10000 -H 0.0.0.0"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.1",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^20",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "drizzle-orm": "^0.45.4",
+    "lucide-react": "^1.78.0",
+    "next": "16.4.6",
+    "pg": "^8.23.1",
+    "postcss": "^8.5.33",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5",
+    "ws": "^8.23.0"
+  },
+  "devDependencies": {
+    "dotenv": "^18.0.10",
+    "drizzle-kit": "^0.31.11",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6"
+  }
+}
