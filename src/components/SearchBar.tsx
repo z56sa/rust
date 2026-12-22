@@ -77,6 +77,14 @@ export const SearchBar = () => {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => query.trim() && setIsOpen(true)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            const trimmedQuery = query.trim();
+            if (!trimmedQuery) return;
+            setIsOpen(false);
+            router.push(`/anime?q=${encodeURIComponent(trimmedQuery)}`);
+          }}
           placeholder="ابحث في Rust Anime..."
           className="w-full bg-[#181b29] border border-gray-700/60 rounded-full py-1.5 pr-10 pl-8 text-sm text-gray-200 placeholder-gray-500 focus:outline-none focus:border-gray-600 transition-all"
         />
@@ -85,6 +93,10 @@ export const SearchBar = () => {
         {loading && (
           <Loader2 className="w-3.5 h-3.5 text-gray-300 animate-spin absolute left-3 top-3" />
         )}
+
+        <button type="submit" className="sr-only" tabIndex={-1} aria-label="بحث">
+          بحث
+        </button>
 
         {query && !loading && (
           <button
