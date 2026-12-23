@@ -63,14 +63,21 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "لا يتوفر رابط تحميل مباشر لهذه الحلقة حالياً" }, { status: 404 });
   }
 
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = {
+    "User-Agent":
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+    Accept: "*/*",
+    Referer: "https://rust-anime-53zy.onrender.com/",
+  };
   const range = req.headers.get("range");
   if (range) headers.Range = range;
 
   try {
     const upstream = await fetch(streamUrl, { headers, cache: "no-store" });
     if (!upstream.ok && upstream.status !== 206) {
-      return NextResponse.json({ error: "تعذر جلب ملف الحلقة من المصدر" }, { status: 502 });
+      // Some CDN edges reject datacenter IPs. Fall back to redirecting the
+      // browser (which uses the visitor's own connection) to the signed URL.
+      return NextResponse.redirect(streamUrl, 302);
     }
     const safeName = `${slug}-ep${real}`.replace(/[^a-z0-9._-]/gi, "_");
     const out = new Headers();
@@ -85,6 +92,6 @@ export async function GET(req: NextRequest) {
     return new Response(upstream.body, { status: upstream.status, headers: out });
   } catch (error) {
     console.error("Download proxy error:", error);
-    return NextResponse.json({ error: "تعذر تحميل الملف حالياً" }, { status: 502 });
+    return NextResponse.redirect(streamUrl, 302);
   }
 }
