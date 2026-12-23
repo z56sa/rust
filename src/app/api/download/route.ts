@@ -21,20 +21,39 @@ export async function GET(req: NextRequest) {
 
   let streamUrl = "";
   try {
-    const resolver = new URL("/api/player", req.nextUrl.origin);
+    const query = new URLSearchParams();
     for (const key of ["slug", "ep", "real", "t", "ty", "y"]) {
       const value = p.get(key);
-      if (value) resolver.searchParams.set(key, value);
+      if (value) query.set(key, value);
     }
-    resolver.searchParams.set("debug", "1");
-    const res = await fetch(resolver, {
-      cache: "no-store",
-      headers: { cookie: req.headers.get("cookie") || "" },
-      signal: AbortSignal.timeout(45000),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (data?.success && typeof data.result === "string" && /^https?:\/\//.test(data.result)) {
-      streamUrl = data.result;
+    query.set("debug", "1");
+
+    // Behind Render's proxy req.nextUrl.origin can be an internal address that
+    // is not reachable from the handler's own fetch. Try the public forwarded
+    // host and the known production origin first, then the local origin.
+    const proto = req.headers.get("x-forwarded-proto") || req.nextUrl.protocol.replace(":", "");
+    const host = req.headers.get("x-forwarded-host") || req.headers.get("host");
+    const origins: string[] = [];
+    if (process.env.NEXT_PUBLIC_SITE_URL) origins.push(process.env.NEXT_PUBLIC_SITE_URL.replace(/\/+$/, ""));
+    if (host) origins.push(`${proto}://${host}`);
+    origins.push("https://rust-anime-53zy.onrender.com");
+    origins.push(req.nextUrl.origin);
+
+    for (const origin of Array.from(new Set(origins))) {
+      try {
+        const res = await fetch(`${origin}/api/player?${query.toString()}`, {
+          cache: "no-store",
+          headers: { cookie: req.headers.get("cookie") || "" },
+          signal: AbortSignal.timeout(45000),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (data?.success && typeof data.result === "string" && /^https?:\/\//.test(data.result)) {
+          streamUrl = data.result;
+          break;
+        }
+      } catch (err) {
+        console.error(`Download resolver via ${origin} failed:`, err);
+      }
     }
   } catch (error) {
     console.error("Download resolve error:", error);
