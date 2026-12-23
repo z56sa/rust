@@ -72,7 +72,9 @@ export const Footer = () => {
           <Link href="/movies" className="hover:text-white transition-colors">أفلام</Link>
           <Link href="/seasonal" className="hover:text-white transition-colors">أنميات الموسم</Link>
           <Link href="/schedule" className="hover:text-white transition-colors">مواعيد الحلقات</Link>
-          <Link href="#" className="hover:text-white transition-colors">اتصل بنا</Link>
+          <Link href="/contact" className="hover:text-white transition-colors">اتصل بنا</Link>
+          <Link href="/privacy" className="hover:text-white transition-colors">الخصوصية</Link>
+          <Link href="/terms" className="hover:text-white transition-colors">الشروط</Link>
         </div>
       </div>
     </footer>

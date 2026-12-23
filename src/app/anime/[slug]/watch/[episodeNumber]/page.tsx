@@ -78,7 +78,27 @@ export default async function WatchEpisodePage({
       url: `/api/player?${playerQuery}`,
       quality: "1080p",
     },
+    {
+      name: "سيرفر بديل 1 (MultiEmbed)",
+      url: `/api/player?${playerQuery}&srv=2`,
+      quality: "1080p",
+    },
+    {
+      name: "سيرفر بديل 2 (VidSrc)",
+      url: `/api/player?${playerQuery}&srv=4`,
+      quality: "1080p",
+    },
+    ...(data.episode.servers || []).map((srv) => ({
+      name: srv.name + (srv.quality ? ` (${srv.quality})` : ""),
+      url: srv.url,
+      quality: srv.quality || "1080p",
+    })),
   ];
+
+  const downloadUrl = `/api/download?${playerQuery}`;
+  const reportUrl = `/contact?anime=${encodeURIComponent(data.anime.slug)}&episode=${encodeURIComponent(
+    String(data.episode.number)
+  )}`;
 
   return (
     <div className="py-6 px-2 sm:px-4 max-w-7xl mx-auto">
@@ -97,6 +117,8 @@ export default async function WatchEpisodePage({
         totalEpisodes={episodesList.length || 1}
         firstEpisodeNumber={firstEpisodeNumber}
         servers={servers}
+        downloadUrl={downloadUrl}
+        reportUrl={reportUrl}
         episodesList={episodesList}
         seasons={seasons}
         recommendedAnimes={recommendedAnimes}

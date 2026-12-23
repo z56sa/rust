@@ -3,9 +3,12 @@ import { db } from "@/db";
 import { animes, episodes, episodeServers, downloadLinks } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { isBlockedSlug } from "@/lib/contentBlocklist";
+import { authorizeAdmin } from "@/lib/session";
 
 // POST /api/admin/episodes - Add an episode with multiple stream servers and download links
 export async function POST(req: Request) {
+  const auth = await authorizeAdmin(req);
+  if (auth.response) return auth.response;
   try {
     const body = await req.json();
     const {

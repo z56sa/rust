@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { animes } from "@/db/schema";
-import { like, or, and, notInArray } from "drizzle-orm";
+import { like, or, and, notInArray, sql } from "drizzle-orm";
 import { posterFor } from "@/lib/animeService";
 import { BLOCKED_SLUGS } from "@/lib/contentBlocklist";
 
@@ -32,7 +32,8 @@ export async function GET(req: NextRequest) {
             like(animes.slug, `%${q}%`),
             like(animes.japaneseTitle, `%${q}%`)
           ),
-          notInArray(animes.slug, BLOCKED_SLUGS)
+          notInArray(animes.slug, BLOCKED_SLUGS),
+          sql`exists (select 1 from episodes e where e.anime_id = animes.id)`
         )
       )
       .limit(60);

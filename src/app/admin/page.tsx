@@ -31,18 +31,25 @@ export default function AdminDashboardPage() {
   const [msg, setMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   useEffect(() => {
-    const match = document.cookie.match(/user_session=([^;]+)/);
-    if (match) {
-      try {
-        const parsed = JSON.parse(decodeURIComponent(match[1]));
-        if (parsed.email === "hi423179@gmail.com" || parsed.role === "admin") {
-          setIsAdmin(true);
-          return;
+    let active = true;
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((res) => res.json())
+      .then((data) => {
+        if (!active) return;
+        const ok = data?.user?.role === "admin";
+        setIsAdmin(ok);
+        if (!ok) router.replace("/login");
+      })
+      .catch(() => {
+        if (active) {
+          setIsAdmin(false);
+          router.replace("/login");
         }
-      } catch (e) {}
-    }
-    setIsAdmin(false);
-  }, []);
+      });
+    return () => {
+      active = false;
+    };
+  }, [router]);
 
   // Form: New Anime
   const [animeForm, setAnimeForm] = useState({
@@ -97,8 +104,8 @@ export default function AdminDashboardPage() {
   };
 
   useEffect(() => {
-    fetchAnimes();
-  }, []);
+    if (isAdmin) fetchAnimes();
+  }, [isAdmin]);
 
   // Submit Anime
   const handleCreateAnime = async (e: React.FormEvent) => {
@@ -172,7 +179,7 @@ export default function AdminDashboardPage() {
         </div>
         <h1 className="text-2xl font-black text-white">غير مصرح بالدخول</h1>
         <p className="text-xs text-neutral-400 max-w-md">
-          لوحة الإدارة مخصصة فقط للمالك والمسؤول الرئيسي (<span className="text-white font-mono">hi423179@gmail.com</span>).
+          هذه الصفحة مخصصة للمشرفين فقط. سجّل الدخول بحساب يملك صلاحية الإدارة.
         </p>
         <button
           onClick={() => router.push("/")}

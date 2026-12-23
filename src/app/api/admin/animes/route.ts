@@ -3,9 +3,12 @@ import { db } from "@/db";
 import { animes, episodes, episodeServers, downloadLinks } from "@/db/schema";
 import { desc } from "drizzle-orm";
 import { isBlockedSlug } from "@/lib/contentBlocklist";
+import { authorizeAdmin } from "@/lib/session";
 
 // GET /api/admin/animes - Fetch all animes with basic info
-export async function GET() {
+export async function GET(req: Request) {
+  const auth = await authorizeAdmin(req);
+  if (auth.response) return auth.response;
   try {
     const list = await db.select().from(animes).orderBy(desc(animes.createdAt));
     return NextResponse.json({ success: true, animes: list });
@@ -16,6 +19,8 @@ export async function GET() {
 
 // POST /api/admin/animes - Create a new anime
 export async function POST(req: Request) {
+  const auth = await authorizeAdmin(req);
+  if (auth.response) return auth.response;
   try {
     const body = await req.json();
     const {

@@ -15,31 +15,36 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  // Quick login: if this device already has a remembered session, skip the
-  // form entirely. Otherwise, pre-fill the last remembered account.
+  // Quick login: if this device already has a valid session, skip the form.
+  // Otherwise, pre-fill the last remembered account.
   useEffect(() => {
-    const match = document.cookie.match(/(?:^|;\s*)user_session=([^;]+)/);
-    if (match) {
+    let active = true;
+    (async () => {
       try {
-        const session = JSON.parse(decodeURIComponent(match[1]));
-        if (session?.id) {
-          router.replace(session.role === "admin" ? "/admin" : "/");
+        const res = await fetch("/api/auth/me", { cache: "no-store" });
+        const data = await res.json();
+        if (active && data?.user?.id) {
+          router.replace(data.user.role === "admin" ? "/admin" : "/");
           return;
         }
       } catch {
-        // A malformed cookie should never block the login form.
+        // A network error should never block the login form.
       }
-    }
 
-    try {
-      const savedEmail = localStorage.getItem("rust_remembered_email");
-      if (savedEmail) {
-        setEmail(savedEmail);
-        setRememberMe(true);
+      if (!active) return;
+      try {
+        const savedEmail = localStorage.getItem("rust_remembered_email");
+        if (savedEmail) {
+          setEmail(savedEmail);
+          setRememberMe(true);
+        }
+      } catch {
+        // localStorage can be unavailable (private mode); ignore.
       }
-    } catch {
-      // localStorage can be unavailable (private mode); ignore.
-    }
+    })();
+    return () => {
+      active = false;
+    };
   }, [router]);
 
   const handleSubmit = async (e: React.FormEvent) => {

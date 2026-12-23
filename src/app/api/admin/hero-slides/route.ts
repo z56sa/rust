@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { client } from "@/db";
 import { isBlockedSlug } from "@/lib/contentBlocklist";
+import { isMaintenanceAuthorized } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 // Same maintenance key used by the other admin endpoints.
-const SECRET_KEY = "rust-fix-2026";
 const SLIDES_KEY = "hero_slides";
 const MAX_SLIDES = 10;
 
@@ -94,7 +94,7 @@ export async function GET() {
 // The relay publishes the top currently-airing shows here every 30 minutes so
 // the homepage never shows a finished series in the hero strip.
 export async function POST(req: NextRequest) {
-  if (req.nextUrl.searchParams.get("key") !== SECRET_KEY) {
+  if (!isMaintenanceAuthorized(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

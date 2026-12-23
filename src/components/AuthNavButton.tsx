@@ -10,15 +10,16 @@ export function AuthNavButton() {
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
   useEffect(() => {
-    const match = document.cookie.match(/user_session=([^;]+)/);
-    if (match) {
-      try {
-        const parsed = JSON.parse(decodeURIComponent(match[1]));
-        setUser(parsed);
-      } catch (e) {
-        setUser(null);
-      }
-    }
+    let active = true;
+    fetch("/api/auth/me")
+      .then((res) => res.json())
+      .then((data) => {
+        if (active && data?.user?.id) setUser(data.user);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleLogout = async () => {

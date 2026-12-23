@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { client } from "@/db";
+import { isMaintenanceAuthorized } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 // Same maintenance key used by the other admin endpoints.
-const SECRET_KEY = "rust-fix-2026";
 const RELAY_KEY = "slayer_relay_url";
 
 let tableReady = false;
@@ -33,7 +33,7 @@ export async function GET() {
 // The local relay script calls this whenever its tunnel URL changes so the
 // deployed player keeps using a reachable egress without a redeploy.
 export async function POST(req: NextRequest) {
-  if (req.nextUrl.searchParams.get("key") !== SECRET_KEY) {
+  if (!isMaintenanceAuthorized(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

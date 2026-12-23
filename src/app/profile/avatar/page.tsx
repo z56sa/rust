@@ -65,18 +65,23 @@ export default function AvatarPage() {
   const [success, setSuccess] = useState(false);
 
   useEffect(() => {
-    const match = document.cookie.match(/user_session=([^;]+)/);
-    if (match) {
-      try {
-        const parsed = JSON.parse(decodeURIComponent(match[1]));
+    let active = true;
+    fetch("/api/auth/me")
+      .then((res) => res.json())
+      .then((data) => {
+        if (!active || !data?.user?.id) return;
+        const parsed = data.user;
         if (parsed.name) setCurrentName(parsed.name);
         if (parsed.avatar && parsed.avatar.startsWith("/avatars/")) {
           setSelectedAvatar(parsed.avatar);
         } else {
           setSelectedAvatar("/avatars/02.png");
         }
-      } catch (e) {}
-    }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleSave = async (e: React.FormEvent) => {

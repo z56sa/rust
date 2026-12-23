@@ -8,17 +8,16 @@ export function AdminNavLink() {
   const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
-    const match = document.cookie.match(/user_session=([^;]+)/);
-    if (match) {
-      try {
-        const parsed = JSON.parse(decodeURIComponent(match[1]));
-        if (parsed.email === "hi423179@gmail.com" || parsed.role === "admin") {
-          setIsAdmin(true);
-        }
-      } catch (e) {
-        setIsAdmin(false);
-      }
-    }
+    let active = true;
+    fetch("/api/auth/me")
+      .then((res) => res.json())
+      .then((data) => {
+        if (active) setIsAdmin(data?.user?.role === "admin");
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   if (!isAdmin) return null;

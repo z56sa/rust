@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { animes, episodes, episodeServers } from "@/db/schema";
 import { eq, or } from "drizzle-orm";
+import { authorizeAdmin } from "@/lib/session";
 
 const HEADERS = {
   "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
@@ -78,6 +79,8 @@ async function extractServersFromUrl(url: string) {
 
 // POST /api/admin/scraper - Automatically fetch and sync real episodes for any anime
 export async function POST(req: Request) {
+  const auth = await authorizeAdmin(req);
+  if (auth.response) return auth.response;
   try {
     const { animeId, sourceUrl, startEp = 1, endEp = 100 } = await req.json();
 

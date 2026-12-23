@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
+import { clearSessionCookie } from "@/lib/session";
 
 export async function POST() {
-  const response = NextResponse.json({ success: true, message: "تم تسجيل الخروج بنجاح" });
-  response.cookies.delete("user_session");
+  const response = NextResponse.json({ success: true });
+  clearSessionCookie(response);
   return response;
 }

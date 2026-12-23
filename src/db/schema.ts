@@ -78,3 +78,16 @@ export const userLists = pgTable("user_lists", {
   status: text("status").notNull(),
   createdAt: text("created_at").default("CURRENT_TIMESTAMP"),
 });
+
+// بلاغات الأعطال ورسائل التواصل
+export const reports = pgTable("reports", {
+  id: text("id").primaryKey(),
+  name: text("name"),
+  email: text("email"),
+  type: text("type").notNull().default("other"),
+  animeSlug: text("anime_slug"),
+  episodeNumber: text("episode_number"),
+  message: text("message").notNull(),
+  status: text("status").notNull().default("new"),
+  createdAt: text("created_at").default("CURRENT_TIMESTAMP"),
+});

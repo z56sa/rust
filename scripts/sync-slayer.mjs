@@ -553,7 +553,7 @@ async function createAnimeFromSlayer(entry) {
     .map((genre) => genre.trim())
     .filter(Boolean);
 
-  const result = await httpJson(`${base}/api/admin/animes`, {
+  const result = await httpJson(`${base}/api/admin/animes?key=${KEY}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -977,7 +977,7 @@ async function main() {
   console.log(`Site: ${base}`);
   console.log(`${apply ? "APPLY" : "DRY-RUN"} mode`);
 
-  const animesRes = await httpJson(`${base}/api/admin/animes`);
+  const animesRes = await httpJson(`${base}/api/admin/animes?key=${KEY}`);
   if (!animesRes.ok) {
     throw new Error(`Failed to load anime list (status ${animesRes.status})`);
   }

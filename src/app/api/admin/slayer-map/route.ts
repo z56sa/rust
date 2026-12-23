@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { client } from "@/db";
+import { isMaintenanceAuthorized } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 // Same maintenance key used by the other admin endpoints.
-const SECRET_KEY = "rust-fix-2026";
 const MAP_KEY = "slayer_anime_map";
 
 let tableReady = false;
@@ -55,7 +55,7 @@ export async function GET() {
 // The sync script stores every trusted match here so the deployed player can
 // resolve the stream without a redeploy or a loose title search.
 export async function POST(req: NextRequest) {
-  if (req.nextUrl.searchParams.get("key") !== SECRET_KEY) {
+  if (!isMaintenanceAuthorized(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

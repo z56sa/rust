@@ -15,32 +15,36 @@ export default function ProfilePage() {
   });
 
   useEffect(() => {
-    const match = document.cookie.match(/user_session=([^;]+)/);
-    if (match) {
-      try {
-        const parsed = JSON.parse(decodeURIComponent(match[1]));
-        setUser(parsed);
-      } catch (e) {}
-    }
+    let active = true;
+    fetch("/api/auth/me")
+      .then((res) => res.json())
+      .then((data) => {
+        if (!active) return;
+        if (data?.user?.id) {
+          setUser(data.user);
+          return;
+        }
+        setUser(null);
+      })
+      .catch(() => {});
 
-    // Fetch lists
+    // Lists are only returned for a signed-in session.
     fetch("/api/user/list")
       .then((res) => res.json())
       .then((data) => {
+        if (!active) return;
         if (data.list && Array.isArray(data.list)) {
           const fav = data.list.filter((x: any) => x.status === "favorite").length;
           const w = data.list.filter((x: any) => x.status === "watching").length;
           const c = data.list.filter((x: any) => x.status === "completed").length;
           const p = data.list.filter((x: any) => x.status === "plan").length;
-          setListCounts({
-            favorite: fav,
-            watching: w,
-            completed: c,
-            plan: p,
-          });
+          setListCounts({ favorite: fav, watching: w, completed: c, plan: p });
         }
       })
       .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleLogout = async () => {
@@ -48,8 +52,8 @@ export default function ProfilePage() {
     window.location.href = "/";
   };
 
-  const userName = user?.name || "NORTH";
-  const userEmail = user?.email || "hi423179@gmail.com";
+  const userName = user?.name || "زائر";
+  const userEmail = user?.email || "";
 
   return (
     <div className="max-w-4xl mx-auto py-10 px-4 space-y-8">

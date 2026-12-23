@@ -25,10 +25,13 @@ export const runtime = "nodejs";
 
 // Same maintenance key used by /api/admin/fix-db. These endpoints are only
 // called by local maintenance scripts, never from the public UI.
-const SECRET_KEY = "rust-fix-2026";
-
 function isAuthorized(req: NextRequest) {
-  return req.nextUrl.searchParams.get("key") === SECRET_KEY;
+  const key =
+    req.nextUrl.searchParams.get("key") ||
+    req.headers.get("x-admin-key") ||
+    "";
+  const expected = process.env.ADMIN_MAINTENANCE_KEY || "rust-fix-2026";
+  return key.length === expected.length && key === expected;
 }
 
 type StoredRow = {

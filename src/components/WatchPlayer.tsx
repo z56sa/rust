@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ExternalLink, Check, Server, Eye, Calendar, Film, Bookmark, Heart, Star, Play, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ExternalLink, Check, Server, Eye, Calendar, Film, Bookmark, Heart, Star, Play, ChevronLeft, ChevronRight, Download, Flag } from 'lucide-react';
 import { AnimeActionButtons } from '@/components/AnimeActionButtons';
 import { isEpisodeNumberOnly } from '@/lib/episodeNumber';
 
@@ -52,6 +52,8 @@ interface WatchPlayerProps {
   totalEpisodes: number;
   firstEpisodeNumber?: number;
   servers: ServerOption[];
+  downloadUrl?: string;
+  reportUrl?: string;
   episodesList: EpisodeInfo[];
   seasons?: SeasonLink[];
   recommendedAnimes?: RecommendedAnime[];
@@ -73,6 +75,8 @@ export default function WatchPlayer({
   totalEpisodes,
   firstEpisodeNumber = 1,
   servers,
+  downloadUrl,
+  reportUrl,
   episodesList = [],
   seasons = [],
   recommendedAnimes = [],
@@ -207,17 +211,37 @@ export default function WatchPlayer({
               </div>
             </div>
 
-            {activeServer && (
-              <a
-                href={activeServer.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300 hover:text-white rounded-lg text-xs transition self-start sm:self-auto shrink-0"
-              >
-                <span>فتح السيرفر في نافذة خارجية</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            )}
+            <div className="flex items-center gap-2 flex-wrap">
+              {downloadUrl && (
+                <a
+                  href={downloadUrl}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-rose-600/90 hover:bg-rose-500 text-white rounded-lg text-xs font-bold transition"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  تحميل الحلقة
+                </a>
+              )}
+              {reportUrl && (
+                <Link
+                  href={reportUrl}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300 hover:text-white rounded-lg text-xs transition"
+                >
+                  <Flag className="w-3.5 h-3.5" />
+                  إبلاغ عن مشكلة
+                </Link>
+              )}
+              {activeServer && (
+                <a
+                  href={activeServer.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300 hover:text-white rounded-lg text-xs transition"
+                >
+                  <span>فتح السيرفر في نافذة خارجية</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              )}
+            </div>
           </div>
         </div>
 

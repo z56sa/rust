@@ -1,31 +1,26 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { db } from "@/db";
 import { animes, userLists } from "@/db/schema";
 import { and, desc, eq, ne } from "drizzle-orm";
 import { posterFor } from "@/lib/animeService";
+import { getSession } from "@/lib/session";
 
-async function getSessionUserId() {
-  try {
-    const cookieStore = await cookies();
-    const sessionCookie = cookieStore.get("user_session");
-    if (sessionCookie?.value) {
-      try {
-        const session = JSON.parse(decodeURIComponent(sessionCookie.value));
-        if (session.id) return session.id;
-      } catch (e) {}
-    }
-  } catch (e) {}
-
-  // Default to primary admin user
-  return "admin_user_01";
-}
+const ALLOWED_STATUSES = new Set(["watching", "completed", "plan", "favorite"]);
 
 export async function GET(req: Request) {
   try {
+    const session = await getSession();
+    if (!session) {
+      const { searchParams } = new URL(req.url);
+      if (searchParams.get("animeId")) {
+        return NextResponse.json({ authenticated: false, status: null, isFavorite: false });
+      }
+      return NextResponse.json({ authenticated: false, list: [] });
+    }
+
     const { searchParams } = new URL(req.url);
     const animeId = searchParams.get("animeId");
-    const userId = await getSessionUserId();
+    const userId = session.id;
 
     if (animeId) {
       const records = await db
@@ -39,12 +34,12 @@ export async function GET(req: Request) {
       const isFav = records.some((row) => row.status === "favorite");
 
       return NextResponse.json({
+        authenticated: true,
         status: statusItem?.status || null,
         isFavorite: isFav,
       });
     }
 
-    // Join with animes to return full anime info for /profile/lists
     const rows = await db
       .select({
         listId: userLists.id,
@@ -82,21 +77,34 @@ export async function GET(req: Request) {
       },
     }));
 
-    return NextResponse.json({ list: listWithAnime });
+    return NextResponse.json({ authenticated: true, list: listWithAnime });
   } catch (error: any) {
     console.error("List GET error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "حدث خطأ في الخادم" }, { status: 500 });
   }
 }
 
 export async function POST(req: Request) {
   try {
-    const userId = await getSessionUserId();
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ error: "يجب تسجيل الدخول أولاً" }, { status: 401 });
+    }
+    const userId = session.id;
     const body = await req.json();
     const { animeId, status, isFavoriteToggle } = body;
 
-    if (!animeId) {
+    if (!animeId || typeof animeId !== "string") {
       return NextResponse.json({ error: "animeId مطلوب" }, { status: 400 });
+    }
+
+    const animeExists = await db
+      .select({ id: animes.id })
+      .from(animes)
+      .where(eq(animes.id, animeId))
+      .limit(1);
+    if (!animeExists.length) {
+      return NextResponse.json({ error: "الأنمي غير موجود" }, { status: 404 });
     }
 
     if (isFavoriteToggle) {
@@ -135,8 +143,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: true, isFavorite: true });
     }
 
-    if (status) {
-      // Remove other watch statuses (watching, plan, completed) for this anime
+    if (typeof status === "string") {
+      if (status !== "none" && status !== "remove" && !ALLOWED_STATUSES.has(status)) {
+        return NextResponse.json({ error: "حالة غير صالحة" }, { status: 400 });
+      }
       await db
         .delete(userLists)
         .where(
@@ -147,7 +157,7 @@ export async function POST(req: Request) {
           )
         );
 
-      if (status !== "none" && status !== "remove") {
+      if (status !== "none" && status !== "remove" && status !== "favorite") {
         const id = `list_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
         await db.insert(userLists).values({
           id,
@@ -166,6 +176,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: true });
   } catch (error: any) {
     console.error("List POST error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "حدث خطأ في الخادم" }, { status: 500 });
   }
 }
