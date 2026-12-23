@@ -806,6 +806,10 @@ async function resolveSlayerStream(
     );
     console.log(`[Slayer] detailsRes status=${detailsRes.status}`);
     if (!detailsRes.ok) {
+      const errBody = await detailsRes.text().catch(() => "");
+      console.log(
+        `[Slayer] detailsRes headers server=${detailsRes.headers.get("server")} cf-ray=${detailsRes.headers.get("cf-ray")} type=${detailsRes.headers.get("content-type")} body=${errBody.slice(0, 220)}`
+      );
       console.log(`[Slayer] FAILED: details fetch not ok`);
       return { url: null, definitive: false };
     }
