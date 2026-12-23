@@ -33,7 +33,7 @@
  *               (strict title matching)
  *
  * Options:
- *   --base=https://rust-anime.onrender.com   site base URL
+ *   --base=https://rust-anime-53zy.onrender.com   site base URL
  *   --delay=400                              ms between Anime Slayer requests
  *   --max-new=150                            skip an anime when more episodes than
  *                                            this would be added in one run
@@ -65,7 +65,7 @@ const ongoing = args.includes("--ongoing");
 const latestMode = args.includes("--latest");
 const addNew = args.includes("--add-new");
 const slugArg = args.find((arg) => arg.startsWith("--slug="))?.slice("--slug=".length);
-const base = args.find((arg) => arg.startsWith("--base="))?.slice("--base=".length) || "https://rust-anime.onrender.com";
+const base = args.find((arg) => arg.startsWith("--base="))?.slice("--base=".length) || "https://rust-anime-53zy.onrender.com";
 const delay = Number(args.find((arg) => arg.startsWith("--delay="))?.slice("--delay=".length) || 800);
 const limit = Number(args.find((arg) => arg.startsWith("--limit="))?.slice("--limit=".length) || 0);
 const maxNew = Number(args.find((arg) => arg.startsWith("--max-new="))?.slice("--max-new=".length) || 150);

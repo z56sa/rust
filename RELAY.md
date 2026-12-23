@@ -7,7 +7,7 @@ three API calls the player needs and publishes its public tunnel URL to the
 site.
 
 ```
-browser → rust-anime.onrender.com/api/player
+browser → rust-anime-53zy.onrender.com/api/player
               │  (server-side)
               ▼
         relay URL from `app_settings` table

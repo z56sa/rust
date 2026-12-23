@@ -34,7 +34,7 @@ const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const PUBLISH_URL =
   process.env.SLAYER_RELAY_PUBLISH_URL ||
-  "https://rust-lnq0.onrender.com/api/admin/relay?key=rust-fix-2026";
+  "https://rust-anime-53zy.onrender.com/api/admin/relay?key=rust-fix-2026";
 const args = new Set(process.argv.slice(2));
 
 function forward(req, res) {
@@ -560,7 +560,7 @@ function startLocaltunnel() {
 // safe to repeat. Start the relay with --no-sync to disable it, or tune the
 // interval with SLAYER_SYNC_INTERVAL_MS (default 30 minutes).
 // ---------------------------------------------------------------------------
-const SITE_URL = process.env.SLAYER_SITE_URL || "https://rust-lnq0.onrender.com";
+const SITE_URL = process.env.SLAYER_SITE_URL || "https://rust-anime-53zy.onrender.com";
 const SYNC_INTERVAL_MS = Number(process.env.SLAYER_SYNC_INTERVAL_MS || 30 * 60 * 1000);
 const SYNC_START_DELAY_MS = Number(process.env.SLAYER_SYNC_START_DELAY_MS || 60 * 1000);
 const SYNC_PASSES = [["--latest", "--add-new"], ["--ongoing"]];

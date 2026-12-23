@@ -6,7 +6,7 @@ import { BLOCKED_SLUGS } from "@/lib/contentBlocklist";
 
 export const dynamic = "force-dynamic";
 
-const BASE_URL = "https://rust-anime.onrender.com";
+const BASE_URL = "https://rust-anime-53zy.onrender.com";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes: MetadataRoute.Sitemap = [

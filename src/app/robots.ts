@@ -9,6 +9,6 @@ export default function robots(): MetadataRoute.Robots {
         disallow: ["/api/", "/admin/", "/profile/"],
       },
     ],
-    sitemap: "https://rust-anime.onrender.com/sitemap.xml",
+    sitemap: "https://rust-anime-53zy.onrender.com/sitemap.xml",
   };
 }
