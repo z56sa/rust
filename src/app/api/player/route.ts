@@ -25,17 +25,22 @@ const SLAYER_CLIENT_SECRET = "7befba6263cc14c90d2f1d6da2c5cf9b251bfbbd";
 const SLAYER_APK_CERT = "44D8B79265DDBB9C887320F64521A76D72F6D7D4";
 const SLAYER_RNC_PASSWORD = Buffer.from("android-app9>E>VBa=X%;[5BX~=Q~K");
 // Anime Slayer blocks Render's datacenter IPs with a Cloudflare 403. The
-// deployed site therefore talks to a small relay running on a residential
-// connection (scripts/slayer-relay.mjs), whose public tunnel URL is published
-// to the app_settings table by /api/admin/relay. SLAYER_PROXY_URL still wins
-// when set (e.g. a Cloudflare Worker).
+// deployed site talks to a relay: either the Cloudflare Worker configured by
+// SLAYER_PROXY_URL / RELAY_URL, or the local residential relay whose tunnel
+// URL is published to app_settings by /api/admin/relay.
 const SLAYER_DIRECT_BASE = "https://anslayer.com/anime/public/";
 let relayCache: { base: string; at: number } | null = null;
 
-async function getSlayerBase(): Promise<string> {
-  const env = process.env.SLAYER_PROXY_URL;
-  if (env) return `${env.replace(/\/+$/, "")}/`;
+function normalizeRelayEnv(raw: string | undefined): string {
+  const value = String(raw || "").trim();
+  if (!value) return "";
+  // Be forgiving if the env var was pasted with duplicated text/links.
+  const match = value.match(/https:\/\/[a-z0-9.-]+(?::\d+)?(?:\/[^\s]*)?/i);
+  if (!match) return "";
+  return match[0].replace(/\/+$/, "");
+}
 
+async function getDbRelayBase(): Promise<string> {
   const now = Date.now();
   if (relayCache && now - relayCache.at < 60_000) return relayCache.base;
 
@@ -47,9 +52,70 @@ async function getSlayerBase(): Promise<string> {
     // app_settings may not exist yet; the bundled URL is a safe fallback.
   }
 
-  const base = url ? `${String(url).replace(/\/+$/, "")}/` : SLAYER_DIRECT_BASE;
+  const base = url ? `${normalizeRelayUrl(url)}/` : SLAYER_DIRECT_BASE;
   relayCache = { base, at: now };
   return base;
+}
+
+function normalizeRelayUrl(url: string): string {
+  return String(url || "").trim().replace(/\/+$/, "");
+}
+
+async function getSlayerBase(): Promise<string> {
+  const env = normalizeRelayEnv(process.env.SLAYER_PROXY_URL || process.env.RELAY_URL);
+  if (env) return `${env}/`;
+  return getDbRelayBase();
+}
+
+// Resolve through the configured relay (Worker/env or local tunnel) and fall
+// back to the other relay then to the direct provider. This keeps playback
+// working while the Worker is being updated or if its tunnel is down.
+async function resolveSlayerWithFallback(
+  slug: string,
+  ep: number,
+  firstBase: string,
+  titleHint: string,
+  realEp: number,
+  typeHint: string,
+  yearHint: number
+): Promise<{ resolution: { url: string | null; definitive: boolean }; base: string }> {
+  const tried = new Set<string>();
+  const tryBase = async (base: string) => {
+    const normalized = normalizeRelayUrl(base) + "/";
+    if (tried.has(normalized)) return null;
+    tried.add(normalized);
+    const resolution = await resolveSlayerStream(slug, ep, normalized, titleHint, realEp, typeHint, yearHint);
+    return { resolution, base: normalized };
+  };
+
+  const first = await tryBase(firstBase);
+  if (first?.resolution.url) return first;
+
+  let last = first || {
+    resolution: { url: null, definitive: false },
+    base: normalizeRelayUrl(firstBase) + "/",
+  };
+
+  if (last.base !== SLAYER_DIRECT_BASE) {
+    const dbBase = await getDbRelayBase();
+    if (normalizeRelayUrl(dbBase) + "/" !== last.base) {
+      const second = await tryBase(dbBase);
+      if (second) {
+        if (second.resolution.url) return second;
+        last = second;
+      }
+    }
+  }
+
+  if (last.base !== SLAYER_DIRECT_BASE) {
+    const direct = await tryBase(SLAYER_DIRECT_BASE);
+    if (direct) {
+      if (direct.resolution.url || direct.resolution.definitive) return direct;
+      last = direct;
+    }
+  }
+
+  return last;
 }
 
 // Mappings discovered by the sync script are stored in `app_settings` instead of
@@ -983,12 +1049,15 @@ export async function GET(req: NextRequest) {
     console.error = (...args) => { logs.push("[ERR] " + args.join(" ")); origErr(...args); };
     try {
       const relayBase = await getSlayerBase();
-      let res = await resolveSlayerStream(slug, ep, relayBase, titleHint, realEp, typeHint, yearHint);
-      let usedBase = relayBase;
-      if (!res.url && relayBase !== SLAYER_DIRECT_BASE) {
-        usedBase = SLAYER_DIRECT_BASE;
-        res = await resolveSlayerStream(slug, ep, SLAYER_DIRECT_BASE, titleHint, realEp, typeHint, yearHint);
-      }
+      const { resolution: res, base: usedBase } = await resolveSlayerWithFallback(
+        slug,
+        ep,
+        relayBase,
+        titleHint,
+        realEp,
+        typeHint,
+        yearHint
+      );
       return NextResponse.json({
         success: !!res.url,
         result: res.url,
@@ -1074,10 +1143,15 @@ export async function GET(req: NextRequest) {
       const recentlyMissed = missedAt && Date.now() - missedAt < SLAYER_MISS_TTL;
       if (!recentlyMissed) {
         const relayBase = await getSlayerBase();
-        let resolution = await resolveSlayerStream(slug, ep, relayBase, titleHint, realEp, typeHint, yearHint);
-        if (!resolution.url && relayBase !== SLAYER_DIRECT_BASE) {
-          resolution = await resolveSlayerStream(slug, ep, SLAYER_DIRECT_BASE, titleHint, realEp, typeHint, yearHint);
-        }
+        const { resolution } = await resolveSlayerWithFallback(
+          slug,
+          ep,
+          relayBase,
+          titleHint,
+          realEp,
+          typeHint,
+          yearHint
+        );
         if (resolution.url) {
           streamUrl = resolution.url;
           isDirectVideo = true;

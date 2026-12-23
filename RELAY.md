@@ -60,11 +60,14 @@ rejects Render's datacenter IP, so a Slayer-hosted poster would not load.
 
 ## How the site finds the relay
 
-On startup (and every 10 minutes) the relay POSTs its tunnel URL to
-`/api/admin/relay?key=…`. The player reads `app_settings.slayer_relay_url` and
-caches it for a minute, so a new tunnel URL takes effect without a redeploy.
-`SLAYER_PROXY_URL` still overrides everything if you ever deploy a permanent
-Worker instead.
+Preferred: deploy `cloudflare/slayer-proxy.js` and set Render's `RELAY_URL`
+(or `SLAYER_PROXY_URL`) to the Worker URL. See `cloudflare/README.md`.
+
+Fallback: on startup (and every 10 minutes) the local relay POSTs its tunnel
+URL to `/api/admin/relay?key=…`. The player reads
+`app_settings.slayer_relay_url` and caches it for a minute, so a new tunnel URL
+takes effect without a redeploy. If the env Worker fails, the player falls back
+to this tunnel and then to direct Anime Slayer.
 
 ## Troubleshooting
 
