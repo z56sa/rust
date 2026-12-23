@@ -21,7 +21,7 @@
  */
 import http from "node:http";
 import https from "node:https";
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -34,7 +34,7 @@ const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const PUBLISH_URL =
   process.env.SLAYER_RELAY_PUBLISH_URL ||
-  "https://rust-anime.onrender.com/api/admin/relay?key=rust-fix-2026";
+  "https://rust-lnq0.onrender.com/api/admin/relay?key=rust-fix-2026";
 const args = new Set(process.argv.slice(2));
 
 function forward(req, res) {
@@ -125,8 +125,9 @@ server.listen(PORT, () => {
 });
 
 let currentUrl = "";
+let publishTimer = null;
 
-async function publish(url) {
+async function publish(url, attempt = 0) {
   currentUrl = url;
   try {
     const res = await fetch(PUBLISH_URL, {
@@ -137,12 +138,266 @@ async function publish(url) {
     });
     const text = await res.text();
     console.log(`[relay] publish -> ${res.status} ${text.slice(0, 120)}`);
+    if (!res.ok) throw new Error(`status ${res.status}`);
   } catch (e) {
     console.error("[relay] publish failed:", e.message);
+    // The site may be mid-deploy (Render answers 404 while building); keep
+    // retrying for a few minutes so the database ends up with this URL.
+    if (attempt < 20) {
+      setTimeout(() => {
+        if (currentUrl === url) publish(url, attempt + 1);
+      }, 20000);
+    }
   }
 }
 
+async function waitForReachable(url, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(`${url}/health`, { signal: AbortSignal.timeout(4000) });
+      if (res.ok) return true;
+    } catch {
+      // not reachable yet
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+  }
+  return false;
+}
+
+async function announceTunnelUrl(url, healthTimeoutMs) {
+  // Quick tunnels can take a few minutes before their DNS record propagates.
+  // When a tunnel has already confirmed it is connected, publish immediately
+  // and let the edge DNS catch up instead of discarding a healthy tunnel.
+  if (healthTimeoutMs > 0) {
+    const ok = await waitForReachable(url, healthTimeoutMs);
+    if (!ok) return false;
+  }
+  console.log(`\n[relay] PUBLIC URL: ${url}\n`);
+  fs.writeFileSync(path.join(process.cwd(), "slayer-relay-url.txt"), url + "\n");
+  if (!args.has("--no-publish")) await publish(url);
+  // A quick tunnel can outlive a forgotten publish (the database row may be
+  // reset on a fresh Neon branch), so refresh it periodically.
+  if (!publishTimer) {
+    publishTimer = setInterval(() => {
+      if (currentUrl) publish(currentUrl);
+    }, 10 * 60 * 1000);
+  }
+  return true;
+}
+
+// "auto" tries localhost.run (SSH, immediate DNS, no interstitial) first,
+// then Cloudflare quick tunnel, then localtunnel. localtunnel is last because
+// its public edge shows a password reminder to visitors outside the tunnel
+// host's IP (HTTP 511), which breaks server-side playback from Render.
+const TUNNEL_MODE = (process.env.SLAYER_RELAY_TUNNEL || "auto").toLowerCase();
+
 function startTunnel() {
+  if (TUNNEL_MODE === "localtunnel") return startLocaltunnel();
+  if (TUNNEL_MODE === "cloudflared") return startCloudflared();
+  if (TUNNEL_MODE === "localhostrun") return startLocalhostRun();
+  if (TUNNEL_MODE === "tunnelmole") return startTunnelmole();
+  startTunnelmole({
+    fallback: () =>
+      startLocalhostRun({ fallback: () => startCloudflared({ fallback: () => startLocaltunnel() }) }),
+  });
+}
+
+function startTunnelmole({ fallback } = {}) {
+  const bin =
+    process.env.SLAYER_RELAY_TUNNELMOLE ||
+    path.join(
+      process.env.LOCALAPPDATA || "",
+      "slayer-relay",
+      "tm",
+      "node_modules",
+      "tunnelmole",
+      "dist",
+      "bin",
+      "tunnelmole.js"
+    );
+  if (!fs.existsSync(bin)) {
+    console.error(`[relay] tunnelmole not found at ${bin}`);
+    if (fallback) fallback();
+    return;
+  }
+  console.log(`[relay] starting tunnelmole (${bin})...`);
+  const child = spawn(process.execPath, [bin, String(PORT)], {
+    stdio: ["ignore", "pipe", "pipe"],
+    windowsHide: true,
+  });
+  let found = false;
+  let handedOff = false;
+  const fallbackTimer = setTimeout(() => {
+    if (!found && fallback && !handedOff) {
+      console.error("[relay] tunnelmole did not produce a URL in time");
+      handedOff = true;
+      try {
+        child.kill();
+      } catch {
+        // ignore
+      }
+      fallback();
+    }
+  }, 40000);
+  const onData = (buf) => {
+    const text = buf.toString();
+    const m = text.match(/https:\/\/[a-z0-9-]+\.tunnelmole\.net/i);
+    if (m && !found) {
+      found = true;
+      clearTimeout(fallbackTimer);
+      announceTunnelUrl(m[0], 12000).then((ok) => {
+        if (!ok) {
+          console.error(`[relay] tunnelmole URL ${m[0]} is not reachable`);
+          try {
+            child.kill();
+          } catch {
+            // ignore
+          }
+        }
+      });
+    }
+  };
+  child.stdout.on("data", onData);
+  child.stderr.on("data", onData);
+  child.on("error", (err) => {
+    clearTimeout(fallbackTimer);
+    console.error(`[relay] tunnelmole spawn failed: ${err.message}`);
+    if (fallback && !handedOff) {
+      handedOff = true;
+      fallback();
+    }
+  });
+  child.on("exit", (code) => {
+    clearTimeout(fallbackTimer);
+    console.error(`[relay] tunnelmole exited (${code})`);
+    if (handedOff) return;
+    if (!found) {
+      console.error("[relay] no tunnelmole URL was produced");
+      if (fallback) {
+        handedOff = true;
+        fallback();
+        return;
+      }
+    }
+    if (!args.has("--no-restart")) {
+      console.log("[relay] restarting tunnel in 5s...");
+      setTimeout(startTunnel, 5000);
+    }
+  });
+}
+
+function startLocalhostRun({ fallback } = {}) {
+  const sshBin = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "OpenSSH", "ssh.exe");
+  const keyPath =
+    process.env.SLAYER_RELAY_SSH_KEY ||
+    path.join(process.env.LOCALAPPDATA || "", "slayer-relay", "localhostrun_key");
+  if (!fs.existsSync(sshBin)) {
+    console.error(`[relay] localhost.run skipped: ${sshBin} not found`);
+    if (fallback) fallback();
+    return;
+  }
+  if (!fs.existsSync(keyPath)) {
+    try {
+      const keygen = path.join(path.dirname(sshBin), "ssh-keygen.exe");
+      execFileSync(keygen, ["-t", "ed25519", "-N", "", "-f", keyPath, "-q"], {
+        stdio: "ignore",
+        windowsHide: true,
+      });
+    } catch (e) {
+      console.error(`[relay] localhost.run key generation failed: ${e.message}`);
+      if (fallback) fallback();
+      return;
+    }
+  }
+  console.log("[relay] starting localhost.run tunnel...");
+  const child = spawn(
+    sshBin,
+    [
+      "-i",
+      keyPath,
+      "-o",
+      "StrictHostKeyChecking=no",
+      "-o",
+      "UserKnownHostsFile=NUL",
+      "-o",
+      "BatchMode=yes",
+      "-o",
+      "ServerAliveInterval=30",
+      "-o",
+      "ServerAliveCountMax=3",
+      "-o",
+      "ExitOnForwardFailure=yes",
+      "-T",
+      "-R",
+      `80:localhost:${PORT}`,
+      "nokey@localhost.run",
+    ],
+    { stdio: ["ignore", "pipe", "pipe"], windowsHide: true }
+  );
+  let found = false;
+  let handedOff = false;
+  const fallbackTimer = setTimeout(() => {
+    if (!found && fallback && !handedOff) {
+      console.error("[relay] localhost.run did not produce a URL in time");
+      handedOff = true;
+      try {
+        child.kill();
+      } catch {
+        // ignore
+      }
+      fallback();
+    }
+  }, 35000);
+  const onData = (buf) => {
+    const text = buf.toString();
+    const m = text.match(/https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*\.lhr\.life/i);
+    if (m && !found) {
+      found = true;
+      clearTimeout(fallbackTimer);
+      // The SSH banner prints the URL only once forwarding is active.
+      announceTunnelUrl(m[0], 12000).then((ok) => {
+        if (!ok) {
+          console.error(`[relay] localhost.run URL ${m[0]} is not reachable`);
+          try {
+            child.kill();
+          } catch {
+            // ignore
+          }
+        }
+      });
+    }
+  };
+  child.stdout.on("data", onData);
+  child.stderr.on("data", onData);
+  child.on("error", (err) => {
+    clearTimeout(fallbackTimer);
+    console.error(`[relay] localhost.run spawn failed: ${err.message}`);
+    if (fallback && !handedOff) {
+      handedOff = true;
+      fallback();
+    }
+  });
+  child.on("exit", (code) => {
+    clearTimeout(fallbackTimer);
+    console.error(`[relay] localhost.run exited (${code})`);
+    if (handedOff) return;
+    if (!found) {
+      console.error("[relay] no localhost.run URL was produced");
+      if (fallback) {
+        handedOff = true;
+        fallback();
+        return;
+      }
+    }
+    if (!args.has("--no-restart")) {
+      console.log("[relay] restarting tunnel in 5s...");
+      setTimeout(startTunnel, 5000);
+    }
+  });
+}
+
+function startCloudflared({ fallback } = {}) {
   const candidates = [
     process.env.SLAYER_RELAY_CLOUDFLARED,
     path.join(process.env.LOCALAPPDATA || "", "slayer-relay", "cloudflared.exe"),
@@ -152,34 +407,135 @@ function startTunnel() {
   ].filter(Boolean);
   const bin = candidates.find((p) => p === "cloudflared" || fs.existsSync(p)) || "cloudflared";
   console.log(`[relay] starting cloudflared quick tunnel (${bin})...`);
-  const child = spawn(bin, ["tunnel", "--url", `http://127.0.0.1:${PORT}`, "--no-autoupdate"], {
+  const child = spawn(
+    bin,
+    [
+      "tunnel",
+      "--url",
+      `http://127.0.0.1:${PORT}`,
+      "--no-autoupdate",
+      // HTTPS over TCP 443 works on networks that block Cloudflare's UDP 7844.
+      "--protocol",
+      "http2",
+      "--edge-ip-version",
+      "4",
+    ],
+    {
+      stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
+    }
+  );
+  let pendingUrl = null;
+  let found = false;
+  let handedOff = false;
+  const finishUrl = () => {
+    if (!pendingUrl || found) return;
+    found = true;
+    announceTunnelUrl(pendingUrl, 0);
+  };
+  const fallbackTimer = setTimeout(() => {
+    if (!found && fallback && !handedOff) {
+      console.error("[relay] cloudflared did not establish a tunnel in time");
+      handedOff = true;
+      try {
+        child.kill();
+      } catch {
+        // ignore
+      }
+      fallback();
+    }
+  }, 45000);
+  const onData = (buf) => {
+    const text = buf.toString();
+    const urlMatch = text.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/);
+    if (urlMatch && !pendingUrl) pendingUrl = urlMatch[0];
+    if (pendingUrl && /Registered tunnel connection/.test(text)) {
+      clearTimeout(fallbackTimer);
+      finishUrl();
+    }
+  };
+  child.stdout.on("data", onData);
+  child.stderr.on("data", onData);
+  child.on("error", (err) => {
+    console.error(`[relay] cloudflared spawn failed: ${err.message}`);
+    clearTimeout(fallbackTimer);
+    if (fallback && !handedOff) {
+      handedOff = true;
+      fallback();
+    }
+  });
+  child.on("exit", (code) => {
+    clearTimeout(fallbackTimer);
+    console.error(`[relay] cloudflared exited (${code})`);
+    if (handedOff) return;
+    if (!found) {
+      console.error("[relay] no tunnel URL was produced");
+      if (fallback) {
+        handedOff = true;
+        fallback();
+        return;
+      }
+    }
+    if (!args.has("--no-restart")) {
+      // Quick tunnels are best-effort; a fresh one gets a new URL which is
+      // published to the site automatically.
+      console.log("[relay] restarting tunnel in 5s...");
+      setTimeout(startTunnel, 5000);
+    }
+  });
+}
+
+function startLocaltunnel() {
+  const candidates = [
+    process.env.SLAYER_RELAY_LOCALTUNNEL,
+    path.join(
+      process.env.LOCALAPPDATA || "",
+      "slayer-relay",
+      "lt",
+      "node_modules",
+      "localtunnel",
+      "bin",
+      "lt.js"
+    ),
+  ].filter(Boolean);
+  const bin = candidates.find((p) => fs.existsSync(p));
+  if (!bin) {
+    console.error("[relay] localtunnel is not installed");
+    if (!args.has("--no-restart")) setTimeout(startTunnel, 10000);
+    return;
+  }
+  console.log(`[relay] starting localtunnel (${bin})...`);
+  const child = spawn(process.execPath, [bin, "--port", String(PORT)], {
     stdio: ["ignore", "pipe", "pipe"],
     windowsHide: true,
   });
   let found = false;
   const onData = (buf) => {
     const text = buf.toString();
-    const m = text.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/);
+    const m = text.match(/https:\/\/[a-z0-9-]+\.loca\.lt/);
     if (m && !found) {
       found = true;
-      console.log(`\n[relay] PUBLIC URL: ${m[0]}\n`);
-      fs.writeFileSync(path.join(process.cwd(), "slayer-relay-url.txt"), m[0] + "\n");
-      if (!args.has("--no-publish")) publish(m[0]);
-      // A quick tunnel can outlive a forgotten publish (the database row may be
-      // reset on a fresh Neon branch), so refresh it periodically.
-      setInterval(() => {
-        if (currentUrl) publish(currentUrl);
-      }, 10 * 60 * 1000);
+      announceTunnelUrl(m[0], 25000).then((ok) => {
+        if (!ok) {
+          console.error(`[relay] localtunnel URL ${m[0]} is not reachable`);
+          try {
+            child.kill();
+          } catch {
+            // ignore
+          }
+        }
+      });
     }
   };
   child.stdout.on("data", onData);
   child.stderr.on("data", onData);
+  child.on("error", (err) => {
+    console.error(`[relay] localtunnel spawn failed: ${err.message}`);
+  });
   child.on("exit", (code) => {
-    console.error(`[relay] cloudflared exited (${code})`);
+    console.error(`[relay] localtunnel exited (${code})`);
     if (!found) console.error("[relay] no tunnel URL was produced");
     if (!args.has("--no-restart")) {
-      // Quick tunnels are best-effort; a fresh one gets a new URL which is
-      // published to the site automatically.
       console.log("[relay] restarting tunnel in 5s...");
       setTimeout(startTunnel, 5000);
     }
@@ -204,7 +560,7 @@ function startTunnel() {
 // safe to repeat. Start the relay with --no-sync to disable it, or tune the
 // interval with SLAYER_SYNC_INTERVAL_MS (default 30 minutes).
 // ---------------------------------------------------------------------------
-const SITE_URL = process.env.SLAYER_SITE_URL || "https://rust-anime.onrender.com";
+const SITE_URL = process.env.SLAYER_SITE_URL || "https://rust-lnq0.onrender.com";
 const SYNC_INTERVAL_MS = Number(process.env.SLAYER_SYNC_INTERVAL_MS || 30 * 60 * 1000);
 const SYNC_START_DELAY_MS = Number(process.env.SLAYER_SYNC_START_DELAY_MS || 60 * 1000);
 const SYNC_PASSES = [["--latest", "--add-new"], ["--ongoing"]];
