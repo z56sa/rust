@@ -11,6 +11,9 @@ import posterMapData from "@/data/animePosterMap.json";
 import posterOverridesData from "@/data/animePosterOverrides.json";
 import extraPostersData from "@/data/animeExtraPosters.json";
 import fallbackHeroSlides from "@/data/witHeroSlides.json";
+import animeRomajiMap from "@/data/animeRomajiMap.json";
+
+const ROMAJI_MAP = animeRomajiMap as Record<string, string>;
 
 const POSTER_MAP = posterMapData as Record<string, string>;
 const POSTER_OVERRIDES = posterOverridesData as Record<string, string>;
@@ -738,6 +741,136 @@ export async function getAnimesByGenre(genre: string) {
     );
   } catch (error) {
     console.error("Failed to fetch animes by genre:", error);
+    return [];
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Seasons / related parts of the same franchise
+// ---------------------------------------------------------------------------
+
+export interface AnimeSeasonLink {
+  id: string;
+  slug: string;
+  title: string;
+  poster: string;
+  type: string;
+  releaseYear: number | null;
+  rating: number | null;
+  isCurrent: boolean;
+}
+
+// Words that describe a season/edition rather than the franchise name, so
+// "Attack on Titan: The Final Season" and "Attack on Titan Season 2" share the
+// same key ["attack", "titan"] while staying separate from other shows.
+const FRANCHISE_STOP_WORDS = new Set([
+  "the", "a", "an", "of", "on", "in", "to", "at", "for", "and", "or", "vs",
+  "no", "wa", "ga", "wo", "ni", "de", "mo", "tv", "series",
+  "season", "seasons", "part", "parts", "final", "chapter", "chapters",
+  "movie", "film", "ova", "oad", "ona", "special", "specials",
+  "arc", "hen", "cour", "geki", "zenpen", "kouhen", "ban", "last",
+  "1st", "2nd", "3rd", "4th", "5th", "first", "second", "third", "fourth", "fifth",
+]);
+
+function franchiseTokens(value: string | null | undefined): string[] {
+  return String(value || "")
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^a-z0-9]+/g, " ")
+    .split(" ")
+    .filter(
+      (token) =>
+        token.length > 1 &&
+        !FRANCHISE_STOP_WORDS.has(token) &&
+        !/^\d+$/.test(token)
+    );
+}
+
+function franchiseKeys(slug: string, title?: string | null, japaneseTitle?: string | null): string[][] {
+  const baseSlug = slug.replace(/-\d{4,6}$/, "");
+  const romaji = ROMAJI_MAP[slug] || ROMAJI_MAP[baseSlug] || "";
+  const names = [title, romaji, japaneseTitle].filter(Boolean) as string[];
+  const keys: string[][] = [];
+  const seen = new Set<string>();
+
+  const addKeys = (tokens: string[]) => {
+    if (tokens.length === 0) return;
+    // Prefix keys: "Attack on Titan: No Regrets" yields ["attack","titan"]
+    // (matches every Attack on Titan entry) and the longer prefix too.
+    const startLen = Math.min(2, tokens.length);
+    for (let len = startLen; len <= tokens.length; len += 1) {
+      const key = tokens.slice(0, len);
+      const id = key.join(" ");
+      if (!seen.has(id)) {
+        seen.add(id);
+        keys.push(key);
+      }
+    }
+  };
+
+  for (const name of names) addKeys(franchiseTokens(name));
+  if (keys.length === 0) {
+    addKeys(
+      baseSlug
+        .split("-")
+        .filter((t) => t.length > 1 && !/^\d+$/.test(t))
+    );
+  }
+  return keys;
+}
+
+export async function getAnimeSeasons(
+  slug: string,
+  title?: string | null,
+  japaneseTitle?: string | null
+): Promise<AnimeSeasonLink[]> {
+  try {
+    const keys = franchiseKeys(slug, title, japaneseTitle);
+    if (keys.length === 0) return [];
+
+    const rows = await db
+      .select({
+        id: animes.id,
+        slug: animes.slug,
+        title: animes.title,
+        poster: animes.poster,
+        type: animes.type,
+        releaseYear: animes.releaseYear,
+        rating: animes.rating,
+      })
+      .from(animes)
+      .where(notInArray(animes.slug, BLOCKED_SLUGS));
+
+    const matched = rows.filter((row) => {
+      if (row.slug === slug) return true;
+      const baseSlug = row.slug.replace(/-\d{4,6}$/, "");
+      const romaji = ROMAJI_MAP[row.slug] || ROMAJI_MAP[baseSlug] || "";
+      const tokens = new Set([
+        ...franchiseTokens(row.title),
+        ...franchiseTokens(romaji),
+        ...franchiseTokens(baseSlug.replace(/-/g, " ")),
+      ]);
+      return keys.some((key) => key.every((token) => tokens.has(token)));
+    });
+
+    return matched
+      .map((row) => ({
+        id: row.id,
+        slug: row.slug,
+        title: row.title,
+        poster: posterFor(row.slug, row.poster),
+        type: row.type || "TV",
+        releaseYear: row.releaseYear ?? null,
+        rating: row.rating ?? null,
+        isCurrent: row.slug === slug,
+      }))
+      .sort(
+        (a, b) =>
+          (a.releaseYear ?? 9999) - (b.releaseYear ?? 9999) ||
+          a.title.localeCompare(b.title)
+      );
+  } catch (error) {
+    console.error("Failed to fetch anime seasons:", error);
     return [];
   }
 }

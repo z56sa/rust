@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getEpisodeWithServers, getAllAnimes } from "@/lib/animeService";
+import { getEpisodeWithServers, getAllAnimes, getAnimeSeasons } from "@/lib/animeService";
 import WatchPlayer from "@/components/WatchPlayer";
 
 export const dynamic = "force-dynamic";
@@ -22,17 +22,23 @@ export default async function WatchEpisodePage({
   }
 
   // Fetch recommended animes (only 6 items, limited at database query level for speed)
-  const recommendedAnimes = (await getAllAnimes(7))
-    .filter((a) => a.slug !== slug)
-    .slice(0, 6)
-    .map((a) => ({
-      id: a.id,
-      slug: a.slug,
-      title: a.title,
-      poster: a.poster,
-      rating: a.rating ? a.rating.toString() : "8.5",
-      type: a.type || "TV",
-    }));
+  // and every season/part of the current franchise for the season switcher.
+  const [recommendedAnimes, seasons] = await Promise.all([
+    getAllAnimes(7).then((list) =>
+      list
+        .filter((a) => a.slug !== slug)
+        .slice(0, 6)
+        .map((a) => ({
+          id: a.id,
+          slug: a.slug,
+          title: a.title,
+          poster: a.poster,
+          rating: a.rating ? a.rating.toString() : "8.5",
+          type: a.type || "TV",
+        }))
+    ),
+    getAnimeSeasons(data.anime.slug, data.anime.title, data.anime.japaneseTitle),
+  ]);
 
   const isMovie = data.anime.type === "Movie";
 
@@ -92,6 +98,7 @@ export default async function WatchEpisodePage({
         firstEpisodeNumber={firstEpisodeNumber}
         servers={servers}
         episodesList={episodesList}
+        seasons={seasons}
         recommendedAnimes={recommendedAnimes}
         animeId={data.anime.id}
       />

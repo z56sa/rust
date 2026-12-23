@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import { getAnimeBySlug } from "@/lib/animeService";
+import { getAnimeBySlug, getAnimeSeasons } from "@/lib/animeService";
 import { isEpisodeNumberOnly } from "@/lib/episodeNumber";
 import { Star } from "lucide-react";
 import { AnimeActionButtons } from "@/components/AnimeActionButtons";
@@ -20,6 +20,8 @@ export default async function AnimeDetailPage({
   if (!anime) {
     notFound();
   }
+
+  const seasons = await getAnimeSeasons(anime.slug, anime.title, anime.japaneseTitle);
 
   // Episodes are sorted newest-first; the first episode is the last regular
   // (number >= 1) entry. This keeps "شاهد الآن" on episode 1 instead of the
@@ -133,6 +135,75 @@ export default async function AnimeDetailPage({
           </div>
         </div>
       </div>
+
+      {/* Seasons & Related Parts (all seasons of this franchise) */}
+      {seasons.length > 1 && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between border-b border-gray-800 pb-3">
+            <div className="flex items-center gap-2">
+              <span className="w-2.5 h-6 bg-rose-600 rounded-full" />
+              <h2 className="text-lg font-bold text-white">المواسم والأجزاء</h2>
+            </div>
+            <span className="text-[11px] text-gray-500 font-mono">
+              {seasons.length} أجزاء
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3.5">
+            {seasons.map((item) => (
+              <Link
+                key={item.id}
+                href={`/anime/${item.slug}`}
+                aria-current={item.isCurrent ? "page" : undefined}
+                className={`group flex flex-col bg-zinc-900/60 border rounded-2xl overflow-hidden transition shadow-lg relative ${
+                  item.isCurrent
+                    ? "border-rose-500 ring-1 ring-rose-500/50"
+                    : "border-zinc-800/80 hover:border-zinc-700"
+                }`}
+              >
+                <div className="relative aspect-[2/3] w-full overflow-hidden bg-zinc-950">
+                  <Image
+                    referrerPolicy="no-referrer"
+                    src={item.poster || "/logo.png"}
+                    alt={item.title}
+                    fill
+                    sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 16vw"
+                    className="object-cover group-hover:scale-105 transition duration-300"
+                    loading="lazy"
+                  />
+                  <div className="absolute top-2 left-2 bg-black/80 backdrop-blur-md px-1.5 py-0.5 rounded text-[10px] font-bold text-zinc-300">
+                    {item.type || "TV"}
+                  </div>
+                  {item.isCurrent && (
+                    <div className="absolute top-2 right-2 bg-rose-600 px-1.5 py-0.5 rounded text-[10px] font-bold text-white">
+                      الحالي
+                    </div>
+                  )}
+                  <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black via-black/40 to-transparent" />
+                </div>
+                <div className="p-2.5 text-right">
+                  <h3
+                    className={`text-xs font-bold truncate ${
+                      item.isCurrent
+                        ? "text-white"
+                        : "text-zinc-200 group-hover:text-white"
+                    }`}
+                  >
+                    {item.title}
+                  </h3>
+                  <div className="flex items-center justify-between mt-1 text-[10px] text-zinc-400">
+                    <span className="flex items-center gap-1 text-zinc-300 font-mono">
+                      <Star className="w-2.5 h-2.5 fill-white text-white" />
+                      {item.rating || "—"}
+                    </span>
+                    <span>{item.releaseYear || "—"}</span>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Episodes List */}
       <section className="space-y-4">

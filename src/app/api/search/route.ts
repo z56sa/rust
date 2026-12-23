@@ -35,10 +35,36 @@ export async function GET(req: NextRequest) {
           notInArray(animes.slug, BLOCKED_SLUGS)
         )
       )
-      .limit(10);
+      .limit(60);
+
+    const ql = q.toLowerCase();
+    const relevance = (item: (typeof list)[number]) => {
+      const title = String(item.title || "").toLowerCase();
+      const jp = String(item.japaneseTitle || "").toLowerCase();
+      const slug = String(item.slug || "").toLowerCase();
+      if (title === ql) return 0;
+      if (title.startsWith(ql)) return 1;
+      if (title.includes(ql)) return 2;
+      if (jp.includes(ql)) return 3;
+      if (slug.includes(ql)) return 4;
+      return 5;
+    };
+
+    // Show every matching season/part (a franchise can have 20+ entries)
+    // instead of cutting the suggestions off at 10, most relevant first and
+    // then in release order so "Attack on Titan" lists all its seasons.
+    const sorted = [...list].sort(
+      (a, b) =>
+        relevance(a) - relevance(b) ||
+        (a.releaseYear ?? 9999) - (b.releaseYear ?? 9999) ||
+        String(a.title || "").localeCompare(String(b.title || ""))
+    );
 
     return NextResponse.json({
-      results: list.map((item) => ({ ...item, poster: posterFor(item.slug, item.poster) })),
+      results: sorted.slice(0, 40).map((item) => ({
+        ...item,
+        poster: posterFor(item.slug, item.poster),
+      })),
     });
   } catch (err: any) {
     return NextResponse.json({ results: [], error: err.message }, { status: 500 });

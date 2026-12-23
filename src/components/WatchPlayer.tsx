@@ -29,6 +29,14 @@ interface RecommendedAnime {
   type?: string;
 }
 
+interface SeasonLink {
+  slug: string;
+  title: string;
+  type?: string;
+  releaseYear?: number | null;
+  isCurrent: boolean;
+}
+
 interface WatchPlayerProps {
   animeSlug: string;
   animeTitle: string;
@@ -45,6 +53,7 @@ interface WatchPlayerProps {
   firstEpisodeNumber?: number;
   servers: ServerOption[];
   episodesList: EpisodeInfo[];
+  seasons?: SeasonLink[];
   recommendedAnimes?: RecommendedAnime[];
   animeId?: string | number;
 }
@@ -65,6 +74,7 @@ export default function WatchPlayer({
   firstEpisodeNumber = 1,
   servers,
   episodesList = [],
+  seasons = [],
   recommendedAnimes = [],
   animeId = 1,
 }: WatchPlayerProps) {
@@ -342,6 +352,30 @@ export default function WatchPlayer({
                     {g}
                   </span>
                 ))}
+              </div>
+            )}
+
+            {/* All seasons / parts of this franchise */}
+            {seasons.length > 1 && (
+              <div>
+                <h3 className="text-xs font-bold text-zinc-400 mb-1.5">المواسم والأجزاء:</h3>
+                <div className="flex flex-wrap gap-2 justify-end">
+                  {seasons.map((season) => (
+                    <Link
+                      key={season.slug}
+                      href={`/anime/${season.slug}`}
+                      aria-current={season.isCurrent ? "page" : undefined}
+                      title={season.title}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition border max-w-[240px] truncate ${
+                        season.isCurrent
+                          ? 'bg-rose-600 text-white border-rose-500'
+                          : 'bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300 hover:text-white border-zinc-700/50'
+                      }`}
+                    >
+                      {season.title}
+                    </Link>
+                  ))}
+                </div>
               </div>
             )}
 
