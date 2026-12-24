@@ -119,10 +119,50 @@ for (const a of animes) {
   }
 }
 
+async function extractServers(url) {
+  try {
+    const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(12000) });
+    if (!res.ok) return [];
+    const html = await res.text();
+    const seen = new Set();
+    const servers = [];
+
+    const add = (rawUrl, label) => {
+      if (!rawUrl) return;
+      let u = rawUrl.trim();
+      if (u.startsWith("//")) u = "https:" + u;
+      if (!/^https?:\/\//i.test(u)) return;
+      if (/google|facebook|twitter|disqus|cloudflare|recaptcha|youtube/i.test(u)) return;
+      if (seen.has(u)) return;
+      seen.add(u);
+      let name = label || "سيرفر عربي";
+      if (/vidmoly/i.test(u)) name = "Vidmoly HD";
+      else if (/ok\.ru/i.test(u)) name = "OK.ru";
+      else if (/streamtape/i.test(u)) name = "Streamtape";
+      else if (/uqload/i.test(u)) name = "Uqload";
+      else if (/dood/i.test(u)) name = "DoodStream";
+      else if (/mega/i.test(u)) name = "Mega";
+      else if (/mp4upload/i.test(u)) name = "MP4Upload";
+      servers.push({ name, url: u, quality: "1080p" });
+    };
+
+    for (const m of html.matchAll(/<iframe[^>]+src=["']([^"']+)["']/gi)) {
+      add(m[1], "سيرفر عربي");
+    }
+    for (const m of html.matchAll(/data-(?:url|embed|src)=["'](https?:\/\/[^"']+)["']/gi)) {
+      add(m[1], "سيرفر عربي");
+    }
+    return servers.slice(0, 6);
+  } catch {
+    return [];
+  }
+}
+
 let matched = 0;
 let inserted = 0;
 let skippedExisting = 0;
 let unmatched = 0;
+let serversSaved = 0;
 
 for (const item of latest) {
   const anime = byNorm.get(item.normTitle);
@@ -139,19 +179,38 @@ for (const item of latest) {
   const existing = await sql`
     SELECT id FROM episodes WHERE anime_id = ${anime.id} AND number = ${item.epNum} LIMIT 1
   `;
+  const targetEpId = existing.length > 0 ? existing[0].id : epId;
   if (existing.length > 0) {
     skippedExisting++;
-    continue;
+  } else {
+    await sql`
+      INSERT INTO episodes (id, anime_id, number, title, duration, is_filler)
+      VALUES (${epId}, ${anime.id}, ${item.epNum}, ${`الحلقة ${item.epNum}`}, ${"24 دقيقة"}, ${0})
+      ON CONFLICT (id) DO NOTHING
+    `;
+    inserted++;
+    console.log(`[ADDED] ${anime.slug} #${item.epNum}`);
   }
-  await sql`
-    INSERT INTO episodes (id, anime_id, number, title, duration, is_filler)
-    VALUES (${epId}, ${anime.id}, ${item.epNum}, ${`الحلقة ${item.epNum}`}, ${"24 دقيقة"}, ${0})
-    ON CONFLICT (id) DO NOTHING
+
+  // Extract & save real streaming servers if not already saved for this episode
+  const existingServers = await sql`
+    SELECT id FROM episode_servers WHERE episode_id = ${targetEpId} LIMIT 1
   `;
-  inserted++;
-  console.log(`[ADDED] ${anime.slug} #${item.epNum}`);
+  if (existingServers.length === 0 && item.url) {
+    const servers = await extractServers(item.url);
+    for (let i = 0; i < servers.length; i++) {
+      const s = servers[i];
+      const srvId = `${targetEpId}_srv_${i + 1}`;
+      await sql`
+        INSERT INTO episode_servers (id, episode_id, name, url, quality)
+        VALUES (${srvId}, ${targetEpId}, ${s.name}, ${s.url}, ${s.quality})
+        ON CONFLICT (id) DO NOTHING
+      `;
+      serversSaved++;
+    }
+  }
 }
 
 console.log(
-  `Done. latest=${latest.length}, matched=${matched}, unmatched=${unmatched}, inserted=${inserted}, existing=${skippedExisting}`
+  `Done. latest=${latest.length}, matched=${matched}, unmatched=${unmatched}, inserted=${inserted}, existing=${skippedExisting}, serversSaved=${serversSaved}`
 );
