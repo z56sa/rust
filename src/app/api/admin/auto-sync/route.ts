@@ -1,0 +1,149 @@
+import { NextResponse } from "next/server";
+import { db } from "@/db";
+import { animes, episodes } from "@/db/schema";
+import { and, eq } from "drizzle-orm";
+import { authorizeAdmin } from "@/lib/session";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+const HEADERS = {
+  "User-Agent":
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+  "Accept-Language": "ar,en;q=0.9",
+};
+
+function norm(value: string | null | undefined) {
+  return String(value || "")
+    .replace(/&#0*38;|&amp;/g, "and")
+    .replace(/&#\d+;/g, " ")
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function parseLatestEpisodes(html: string) {
+  const seen = new Set<string>();
+  const items: Array<{ title: string; normTitle: string; epNum: number; url: string }> = [];
+  const re =
+    /<a[^>]+href=["'](https?:\/\/[^"']+\/episode\/[^"']+)["'][^>]+class=["']overlay["'][^>]+aria-label=["']([^"']+)["']/gi;
+  for (const m of html.matchAll(re)) {
+    const url = m[1];
+    const label = m[2];
+    const epMatch = label.match(/الحلقة\s+(\d+(?:\.\d+)?)/);
+    if (!epMatch) continue;
+    const epNum = Number(epMatch[1]);
+    const title = label
+      .replace(/^انمي\s+/i, "")
+      .replace(/\s*الحلقة\s+\d+(?:\.\d+)?.*$/i, "")
+      .replace(/&#0*38;|&amp;/g, "&")
+      .trim();
+    if (!title || !Number.isFinite(epNum)) continue;
+    const normTitle = norm(title);
+    const key = `${normTitle}::${epNum}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    items.push({ title, normTitle, epNum, url });
+  }
+  return items;
+}
+
+// POST /api/admin/auto-sync
+// Automatically fetches latest Arabic-subbed episodes from Anime4up with zero manual input.
+export async function POST(req: Request) {
+  const auth = await authorizeAdmin(req);
+  if (auth.response) return auth.response;
+
+  try {
+    const baseUrl = (process.env.ANIME4UP_URL || "https://4l.whkz7j5.shop/").replace(/\/+$/, "") + "/";
+    const res = await fetch(baseUrl, {
+      headers: HEADERS,
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!res.ok) {
+      return NextResponse.json(
+        { success: false, error: `تعذر الاتصال بـ Anime4up (HTTP ${res.status})` },
+        { status: 502 }
+      );
+    }
+
+    const html = await res.text();
+    const latest = parseLatestEpisodes(html);
+
+    const allAnimes = await db
+      .select({
+        id: animes.id,
+        slug: animes.slug,
+        title: animes.title,
+        japaneseTitle: animes.japaneseTitle,
+      })
+      .from(animes);
+
+    const byNorm = new Map<string, (typeof allAnimes)[number]>();
+    for (const a of allAnimes) {
+      for (const k of [a.slug, a.title, a.japaneseTitle]) {
+        const n = norm(k);
+        if (n && !byNorm.has(n)) byNorm.set(n, a);
+      }
+    }
+
+    let matched = 0;
+    let existing = 0;
+    let unmatched = 0;
+    const added: string[] = [];
+
+    for (const item of latest) {
+      const anime = byNorm.get(item.normTitle);
+      if (!anime) {
+        unmatched++;
+        continue;
+      }
+      matched++;
+
+      const found = await db
+        .select({ id: episodes.id })
+        .from(episodes)
+        .where(and(eq(episodes.animeId, anime.id), eq(episodes.number, item.epNum)))
+        .limit(1);
+
+      if (found.length > 0) {
+        existing++;
+        continue;
+      }
+
+      const epId = `${anime.id}_ep_${item.epNum}`;
+      await db
+        .insert(episodes)
+        .values({
+          id: epId,
+          animeId: anime.id,
+          number: item.epNum,
+          title: `الحلقة ${item.epNum}`,
+          duration: "24 دقيقة",
+          isFiller: 0,
+        })
+        .onConflictDoNothing();
+
+      added.push(`${anime.title} #${item.epNum}`);
+    }
+
+    return NextResponse.json({
+      success: true,
+      source: baseUrl,
+      latest: latest.length,
+      matched,
+      unmatched,
+      existing,
+      inserted: added.length,
+      added,
+    });
+  } catch (error) {
+    console.error("auto-sync error:", error);
+    return NextResponse.json(
+      { success: false, error: "حدث خطأ أثناء المزامنة التلقائية" },
+      { status: 500 }
+    );
+  }
+}

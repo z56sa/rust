@@ -537,16 +537,43 @@ export default function AdminDashboardPage() {
       {/* TAB 4: REA Auto Scraper Tool */}
       {activeTab === "auto-scraper" && (
         <div className="bg-[#121522] border border-neutral-800 rounded-3xl p-6 sm:p-8 space-y-6">
-          <div className="border-b border-neutral-800 pb-4 flex items-center justify-between">
+          <div className="border-b border-neutral-800 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h2 className="text-xl font-black text-white flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-amber-400" />
                 أداة جلب واستخراج الحلقات الحقيقية التلقائية (REA Auto-Extractor)
               </h2>
               <p className="text-xs text-neutral-400 mt-1">
-                ضع رابط صفحة الأنمي من موقع المشاهدة (مثل WitAnime أو Anime4up) وستقوم الأداة بفحص واستخراج كل الحلقات، وسيرفرات البث الحقيقية وروابط التحميل ورفعها مباشرة إلى قاعدة بيانات Neon بدون أي تدخل يدوي!
+                المزامنة التلقائية مفعّلة عبر GitHub Actions وتعمل كل ساعة لسحب أحدث الحلقات من Anime4up و Anime Slayer تلقائياً.
               </p>
             </div>
+            <button
+              type="button"
+              disabled={scraping}
+              onClick={async () => {
+                setScraping(true);
+                setMsg(null);
+                try {
+                  const res = await fetch("/api/admin/auto-sync", { method: "POST" });
+                  const data = await res.json();
+                  if (data.success) {
+                    setMsg({
+                      type: "success",
+                      text: `تمت المزامنة التلقائية: فُحصت ${data.latest} حلقة، أُضيفت ${data.inserted} جديدة (${data.existing} موجودة مسبقاً).`,
+                    });
+                  } else {
+                    setMsg({ type: "error", text: data.error || "فشلت المزامنة التلقائية" });
+                  }
+                } catch {
+                  setMsg({ type: "error", text: "حدث خطأ أثناء الاتصال بالمزامنة التلقائية" });
+                } finally {
+                  setScraping(false);
+                }
+              }}
+              className="shrink-0 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-black font-black text-sm transition cursor-pointer"
+            >
+              {scraping ? "جاري المزامنة..." : "مزامنة تلقائية فورية الآن"}
+            </button>
           </div>
 
           <form
