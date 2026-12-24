@@ -50,27 +50,44 @@ function parseLatestEpisodes(html: string) {
   return items;
 }
 
+function parseWitAnimeEpisodes(html: string) {
+  const seen = new Set<string>();
+  const items: Array<{ title: string; normTitle: string; epNum: number; url: string }> = [];
+  const re = /href=["'](https?:\/\/witanime\.site\/watch\/([^"'/]+)\/(\d+(?:\.\d+)?))["']/gi;
+  for (const m of html.matchAll(re)) {
+    const url = m[1];
+    const slug = m[2];
+    const epNum = Number(m[3]);
+    if (!slug || !Number.isFinite(epNum)) continue;
+    const normTitle = norm(slug);
+    const key = `${normTitle}::${epNum}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    items.push({ title: slug, normTitle, epNum, url });
+  }
+  return items;
+}
+
 // POST /api/admin/auto-sync
-// Automatically fetches latest Arabic-subbed episodes from Anime4up with zero manual input.
+// Automatically fetches latest Arabic-subbed episodes from WitAnime & Anime4up.
 export async function POST(req: Request) {
   const auth = await authorizeAdmin(req);
   if (auth.response) return auth.response;
 
   try {
+    const witUrl = (process.env.WITANIME_URL || "https://witanime.site/").replace(/\/+$/, "") + "/";
     const baseUrl = (process.env.ANIME4UP_URL || "https://4l.whkz7j5.shop/").replace(/\/+$/, "") + "/";
-    const res = await fetch(baseUrl, {
-      headers: HEADERS,
-      signal: AbortSignal.timeout(20000),
-    });
-    if (!res.ok) {
-      return NextResponse.json(
-        { success: false, error: `تعذر الاتصال بـ Anime4up (HTTP ${res.status})` },
-        { status: 502 }
-      );
-    }
+    const latest: Array<{ title: string; normTitle: string; epNum: number; url: string }> = [];
 
-    const html = await res.text();
-    const latest = parseLatestEpisodes(html);
+    try {
+      const witRes = await fetch(witUrl, { headers: HEADERS, signal: AbortSignal.timeout(15000) });
+      if (witRes.ok) latest.push(...parseWitAnimeEpisodes(await witRes.text()));
+    } catch {}
+
+    try {
+      const res = await fetch(baseUrl, { headers: HEADERS, signal: AbortSignal.timeout(15000) });
+      if (res.ok) latest.push(...parseLatestEpisodes(await res.text()));
+    } catch {}
 
     const allAnimes = await db
       .select({

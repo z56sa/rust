@@ -65,14 +65,50 @@ function parseLatestEpisodes(html) {
   return items;
 }
 
+function parseWitAnimeEpisodes(html) {
+  const seen = new Set();
+  const items = [];
+  const re = /href=["'](https?:\/\/witanime\.site\/watch\/([^"'/]+)\/(\d+(?:\.\d+)?))["']/gi;
+  for (const m of html.matchAll(re)) {
+    const url = m[1];
+    const slug = m[2];
+    const epNum = Number(m[3]);
+    if (!slug || !Number.isFinite(epNum)) continue;
+    const normTitle = norm(slug);
+    const key = `${normTitle}::${epNum}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    items.push({ title: slug, normTitle, epNum, url, source: "witanime" });
+  }
+  return items;
+}
+
 const sql = neon(dbUrl);
+
+const latest = [];
+const witUrl = (process.env.WITANIME_URL || "https://witanime.site/").replace(/\/+$/, "") + "/";
+console.log(`Fetching latest episodes from ${witUrl} (${apply ? "APPLY" : "DRY-RUN"})...`);
+try {
+  const witRes = await fetch(witUrl, { headers: HEADERS, signal: AbortSignal.timeout(20000) });
+  if (witRes.ok) {
+    const witItems = parseWitAnimeEpisodes(await witRes.text());
+    console.log(`Found ${witItems.length} latest episodes on WitAnime.`);
+    latest.push(...witItems);
+  }
+} catch (err) {
+  console.warn(`WitAnime fetch warning: ${err.message}`);
+}
 
 console.log(`Fetching latest episodes from ${baseUrl} (${apply ? "APPLY" : "DRY-RUN"})...`);
 const res = await fetch(baseUrl, { headers: HEADERS, signal: AbortSignal.timeout(20000) });
-if (!res.ok) throw new Error(`Anime4up HTTP ${res.status}`);
-const html = await res.text();
-const latest = parseLatestEpisodes(html);
-console.log(`Found ${latest.length} latest episode cards on homepage.`);
+if (res.ok) {
+  const html = await res.text();
+  const a4uItems = parseLatestEpisodes(html);
+  console.log(`Found ${a4uItems.length} latest episode cards on Anime4up.`);
+  latest.push(...a4uItems);
+} else {
+  console.warn(`Anime4up HTTP ${res.status}`);
+}
 
 const animes = await sql`SELECT id, slug, title, japanese_title FROM animes`;
 const byNorm = new Map();
