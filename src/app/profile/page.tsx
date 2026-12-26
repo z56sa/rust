@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { User, Bookmark, LogOut, Check, Sparkles } from "lucide-react";
+import { AnimeStatsCard } from "@/components/AnimeStatsCard";
 
 export default function ProfilePage() {
   const [user, setUser] = useState<{ email: string; name: string; role: string } | null>(null);
@@ -139,6 +140,8 @@ export default function ProfilePage() {
           <LogOut className="w-5 h-5 text-rose-400" />
         </button>
       </div>
+
+      <AnimeStatsCard />
     </div>
   );
 }

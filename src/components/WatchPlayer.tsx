@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { ExternalLink, Check, Server, Eye, Calendar, Film, Bookmark, Heart, Star, Play, ChevronLeft, ChevronRight, Download, Flag } from 'lucide-react';
 import { AnimeActionButtons } from '@/components/AnimeActionButtons';
 import { EpisodeComments } from '@/components/EpisodeComments';
+import { FinishTimeCalculator } from '@/components/FinishTimeCalculator';
 import { isEpisodeNumberOnly } from '@/lib/episodeNumber';
 
 interface ServerOption {
@@ -518,6 +519,7 @@ export default function WatchPlayer({
         </div>
       )}
 
+      <FinishTimeCalculator totalEpisodes={episodesList.length || totalEpisodes} />
       <EpisodeComments animeSlug={animeSlug} episodeNumber={currentEpisode} />
 
     </div>
