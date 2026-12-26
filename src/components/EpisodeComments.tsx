@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MessageSquare, Eye, EyeOff, Send, Reply, Trash2, Flag } from "lucide-react";
+import { MessageSquare, Eye, EyeOff, Send, Reply, Trash2, Flag, ThumbsUp } from "lucide-react";
 
 interface CommentItem {
   id: string;
@@ -10,6 +10,7 @@ interface CommentItem {
   authorName: string;
   content: string;
   isSpoiler: boolean;
+  likes?: number;
   createdAt: number;
   canDelete?: boolean;
 }
@@ -28,6 +29,7 @@ export function EpisodeComments({
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [replyText, setReplyText] = useState("");
+  const [sortBy, setSortBy] = useState<"newest" | "top">("newest");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -116,7 +118,26 @@ export function EpisodeComments({
     }
   }
 
-  const topLevel = comments.filter((c) => !c.parentId);
+  async function handleLike(id: string) {
+    const res = await fetch("/api/comments", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, action: "like" }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      setComments((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, likes: data.likes ?? (c.likes || 0) + 1 } : c))
+      );
+    }
+  }
+
+  const topLevel = comments
+    .filter((c) => !c.parentId)
+    .slice()
+    .sort((a, b) =>
+      sortBy === "top" ? (b.likes || 0) - (a.likes || 0) || b.createdAt - a.createdAt : b.createdAt - a.createdAt
+    );
   const repliesByParent = new Map<string, CommentItem[]>();
   for (const c of comments) {
     if (!c.parentId) continue;
@@ -127,9 +148,31 @@ export function EpisodeComments({
 
   return (
     <section className="mt-8 bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-5 sm:p-6 space-y-5">
-      <div className="flex items-center gap-2 text-white font-bold text-base">
-        <MessageSquare className="w-5 h-5 text-emerald-400" />
-        <span>التعليقات ({comments.length})</span>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-white font-bold text-base">
+          <MessageSquare className="w-5 h-5 text-emerald-400" />
+          <span>التعليقات ({comments.length})</span>
+        </div>
+        <div className="flex items-center gap-1 bg-zinc-950/70 border border-zinc-800 rounded-lg p-0.5 text-[11px]">
+          <button
+            type="button"
+            onClick={() => setSortBy("newest")}
+            className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
+              sortBy === "newest" ? "bg-emerald-500 text-black font-bold" : "text-zinc-400 hover:text-white"
+            }`}
+          >
+            الأحدث
+          </button>
+          <button
+            type="button"
+            onClick={() => setSortBy("top")}
+            className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
+              sortBy === "top" ? "bg-emerald-500 text-black font-bold" : "text-zinc-400 hover:text-white"
+            }`}
+          >
+            الأكثر إعجاباً
+          </button>
+        </div>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-3">
@@ -185,6 +228,14 @@ export function EpisodeComments({
                   <span className="font-bold text-zinc-200">{c.authorName}</span>
                   <div className="flex items-center gap-2 text-zinc-500">
                     <span>{new Date(c.createdAt).toLocaleDateString("ar-SA")}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleLike(c.id)}
+                      className="text-zinc-400 hover:text-emerald-400 flex items-center gap-1 transition cursor-pointer"
+                    >
+                      <ThumbsUp className="w-3.5 h-3.5" />
+                      <span>{c.likes || 0}</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => setReplyTo((r) => (r === c.id ? null : c.id))}

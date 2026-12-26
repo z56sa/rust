@@ -22,6 +22,7 @@ async function ensureTable() {
     )
   `;
   await client`ALTER TABLE episode_comments ADD COLUMN IF NOT EXISTS parent_id text`;
+  await client`ALTER TABLE episode_comments ADD COLUMN IF NOT EXISTS likes integer NOT NULL DEFAULT 0`;
   ready = true;
 }
 
@@ -38,9 +39,10 @@ export async function GET(req: NextRequest) {
     author_name: string;
     content: string;
     is_spoiler: boolean;
+    likes: number;
     created_at: string;
   }>`
-    SELECT id, user_id, parent_id, author_name, content, is_spoiler, created_at
+    SELECT id, user_id, parent_id, author_name, content, is_spoiler, likes, created_at
     FROM episode_comments
     WHERE anime_slug = ${slug} AND episode_number = ${ep}
     ORDER BY created_at DESC
@@ -56,6 +58,7 @@ export async function GET(req: NextRequest) {
       authorName: r.author_name,
       content: r.content,
       isSpoiler: Boolean(r.is_spoiler),
+      likes: Number(r.likes || 0),
       createdAt: Number(r.created_at),
       canDelete: Boolean(session && (session.role === "admin" || (r.user_id && r.user_id === session.id))),
     })),
@@ -150,7 +153,14 @@ export async function PATCH(req: NextRequest) {
   await ensureTable();
   const body = await req.json().catch(() => ({}));
   const id = String(body.id || "").trim();
+  const action = String(body.action || "spoiler");
   if (!id) return NextResponse.json({ ok: false, error: "Missing id" }, { status: 400 });
+  if (action === "like") {
+    const rows = await client<{ likes: number }>`
+      UPDATE episode_comments SET likes = likes + 1 WHERE id = ${id} RETURNING likes
+    `;
+    return NextResponse.json({ ok: true, likes: Number(rows[0]?.likes || 0) });
+  }
   await client`UPDATE episode_comments SET is_spoiler = true WHERE id = ${id}`;
   return NextResponse.json({ ok: true });
 }
