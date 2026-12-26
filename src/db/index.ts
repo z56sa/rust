@@ -57,6 +57,27 @@ if (!globalForPool.__rustAnimePgPool) {
 
 export const db = drizzle(pool, { schema });
 
+// Optional read-split pool (Prisma Postgres handles heavy public reads when set,
+// while Supabase stays primary for writes, auth, reports, settings, and sync).
+const readUrl =
+  process.env.PRISMA_DATABASE_URL && process.env.PRISMA_DATABASE_URL !== dbUrl
+    ? process.env.PRISMA_DATABASE_URL
+    : undefined;
+
+const readPool =
+  readUrl && (readUrl.startsWith("postgres://") || readUrl.startsWith("postgresql://"))
+    ? new Pool({
+        connectionString: readUrl,
+        ssl: { rejectUnauthorized: false },
+        max: Number(process.env.PG_READ_POOL_MAX || 4),
+        idleTimeoutMillis: 30_000,
+        connectionTimeoutMillis: 15_000,
+        allowExitOnIdle: true,
+      })
+    : pool;
+
+export const readDb = readPool === pool ? db : drizzle(readPool, { schema });
+
 // Neon's `sql` export was a tagged template that returned rows directly.
 // This compatible wrapper keeps existing raw queries working on `pg`.
 export async function client<T = any>(
