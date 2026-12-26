@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { client } from "@/db";
-import { getSessionFromRequest } from "@/lib/session";
+import { getSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   await ensureTable();
-  const session = await getSessionFromRequest(req);
+  const session = await getSession(req);
   const body = await req.json().catch(() => ({}));
   const slug = String(body.slug || "").trim();
   const ep = Number(body.episode || 1);
