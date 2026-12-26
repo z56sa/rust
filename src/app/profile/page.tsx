@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { User, Bookmark, LogOut, Check, Sparkles } from "lucide-react";
 import { AnimeStatsCard } from "@/components/AnimeStatsCard";
+import { computeBadges } from "@/lib/badges";
 
 export default function ProfilePage() {
   const [user, setUser] = useState<{ email: string; name: string; role: string } | null>(null);
@@ -73,6 +74,31 @@ export default function ProfilePage() {
         <h1 className="text-xl sm:text-2xl font-black text-white">{userName}</h1>
         <p className="text-xs text-neutral-400 mt-1 font-mono" dir="ltr">{userEmail}</p>
         <span className="text-[11px] text-neutral-500 mt-1">انضم في نوفمبر 2026</span>
+
+        <div className="flex flex-wrap justify-center gap-1.5 mt-3">
+          {computeBadges({
+            role: user?.role,
+            episodesWatched: (() => {
+              try {
+                const raw = typeof window !== "undefined" ? localStorage.getItem("rust_watch_history_v3") : null;
+                const arr = raw ? JSON.parse(raw) : [];
+                return Array.isArray(arr) ? arr.reduce((s: number, e: any) => s + (Number(e.episodeNumber) || 1), 0) : 0;
+              } catch {
+                return 0;
+              }
+            })(),
+            commentsCount: 0,
+            likesReceived: 0,
+            listCount: listCounts.favorite + listCounts.watching + listCounts.completed + listCounts.plan,
+          }).map((b) => (
+            <span
+              key={b.id}
+              className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${b.color}`}
+            >
+              {b.label}
+            </span>
+          ))}
+        </div>
 
         {/* Counter Badges Grid matching WitAnime */}
         <div className="grid grid-cols-4 gap-3 w-full max-w-lg mt-8">
