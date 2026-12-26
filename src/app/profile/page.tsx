@@ -182,42 +182,54 @@ export default function ProfilePage() {
               setSaving(false);
             }
           }}
-          className="bg-[#141724] border border-neutral-800 rounded-3xl p-6 space-y-4 max-w-xl"
+          className="bg-[#141724] border border-neutral-800 rounded-3xl p-6 sm:p-8 space-y-6 w-full"
         >
-          <h2 className="text-lg font-black text-white">إعدادات الحساب</h2>
-          <div className="space-y-1.5">
-            <label className="text-xs text-neutral-400 block">اسم العرض</label>
-            <input
-              type="text"
-              value={editName}
-              onChange={(e) => setEditName(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-neutral-800 text-sm text-white focus:outline-none focus:border-purple-500"
-            />
+          <div className="border-b border-neutral-800 pb-4">
+            <h2 className="text-lg font-black text-white">إعدادات الحساب</h2>
+            <p className="text-xs text-neutral-400 mt-1">حدّث اسم العرض أو غيّر كلمة المرور الخاصة بحسابك.</p>
           </div>
-          <div className="space-y-1.5">
-            <label className="text-xs text-neutral-400 block">كلمة مرور جديدة (اختياري)</label>
-            <input
-              type="password"
-              value={editPassword}
-              onChange={(e) => setEditPassword(e.target.value)}
-              placeholder="اتركه فارغاً إن لم ترغب بتغييرها"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-neutral-800 text-sm text-white focus:outline-none focus:border-purple-500"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-neutral-300 block">اسم العرض</label>
+              <input
+                type="text"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                className="w-full px-4 py-3 rounded-xl bg-zinc-950/80 border border-neutral-800 text-sm text-white focus:outline-none focus:border-purple-500 transition"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-neutral-300 block">كلمة مرور جديدة (اختياري)</label>
+              <input
+                type="password"
+                value={editPassword}
+                onChange={(e) => setEditPassword(e.target.value)}
+                placeholder="اتركه فارغاً إن لم ترغب بتغييرها"
+                className="w-full px-4 py-3 rounded-xl bg-zinc-950/80 border border-neutral-800 text-sm text-white placeholder:text-neutral-500 focus:outline-none focus:border-purple-500 transition"
+              />
+            </div>
           </div>
-          <button
-            type="submit"
-            disabled={saving}
-            className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-black font-black text-sm transition cursor-pointer"
-          >
-            {saving ? "جاري الحفظ..." : "حفظ التغييرات"}
-          </button>
-          {settingsMsg && (
-            <p className={`text-xs font-bold ${settingsMsg.type === "ok" ? "text-emerald-400" : "text-rose-400"}`}>
-              {settingsMsg.text}
-            </p>
-          )}
+          <div className="flex items-center justify-between gap-4 pt-2">
+            <div>
+              {settingsMsg && (
+                <p className={`text-xs font-bold ${settingsMsg.type === "ok" ? "text-emerald-400" : "text-rose-400"}`}>
+                  {settingsMsg.text}
+                </p>
+              )}
+            </div>
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-6 py-2.5 rounded-xl bg-white hover:bg-neutral-200 disabled:opacity-50 text-black font-black text-sm transition cursor-pointer"
+            >
+              {saving ? "جاري الحفظ..." : "حفظ التغييرات"}
+            </button>
+          </div>
         </form>
       )}
+
+      {activeTab === "overview" && (
+        <>
 
       {/* Menu Actions */}
       <div className="space-y-3">
@@ -256,6 +268,8 @@ export default function ProfilePage() {
       </div>
 
       <AnimeStatsCard />
+        </>
+      )}
     </div>
   );
 }
