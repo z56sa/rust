@@ -83,8 +83,26 @@ export default function WatchPlayer({
   animeId = 1,
 }: WatchPlayerProps) {
   const [selectedServerIndex, setSelectedServerIndex] = useState(0);
+  const [autoNext, setAutoNext] = useState(true);
   const activeServer = servers[selectedServerIndex] || servers[0];
   const isMovie = animeType === 'Movie';
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("rust_auto_next");
+      if (saved === "0") setAutoNext(false);
+    } catch {}
+  }, []);
+
+  const toggleAutoNext = () => {
+    setAutoNext((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("rust_auto_next", next ? "1" : "0");
+      } catch {}
+      return next;
+    });
+  };
 
   // Record this viewing in "تابع المشاهدة". One entry per anime: watching a
   // newer episode moves that show to the top instead of adding duplicates.
@@ -157,13 +175,26 @@ export default function WatchPlayer({
                 </Link>
               )}
               {nextEpisode && (
-                <Link
-                  href={`/anime/${animeSlug}/watch/${nextEpisode}`}
-                  className="px-3 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white rounded-lg text-xs font-medium flex items-center gap-1 transition"
-                >
-                  التالية
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                </Link>
+                <>
+                  <button
+                    type="button"
+                    onClick={toggleAutoNext}
+                    className={`px-3 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
+                      autoNext
+                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                        : 'bg-zinc-800 text-zinc-400 hover:text-white border border-transparent'
+                    }`}
+                  >
+                    {autoNext ? 'تشغيل تلقائي: مفعّل' : 'تشغيل تلقائي: متوقف'}
+                  </button>
+                  <Link
+                    href={`/anime/${animeSlug}/watch/${nextEpisode}`}
+                    className="px-3 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white rounded-lg text-xs font-medium flex items-center gap-1 transition"
+                  >
+                    التالية
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                  </Link>
+                </>
               )}
             </div>
           </div>
