@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { client } from "@/db";
+import { AnimeStatsCard } from "@/components/AnimeStatsCard";
 
 export const dynamic = "force-dynamic";
 
@@ -118,6 +119,8 @@ export default async function PublicProfilePage({
           </div>
         </div>
       </div>
+
+      <AnimeStatsCard />
 
       {historyRows.length > 0 && (
         <section className="space-y-3">
