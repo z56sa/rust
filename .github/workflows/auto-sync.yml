@@ -35,6 +35,7 @@ jobs:
 
       - name: Sync latest episodes from Anime4up
         run: node scripts/sync-anime4up.mjs --apply
+        continue-on-error: true
 
       - name: Sync Anime Slayer catalogue & episodes
         run: node scripts/sync-slayer.mjs --ongoing --apply --max-new=300 --limit=100
