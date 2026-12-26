@@ -1398,7 +1398,7 @@ export async function GET(req: NextRequest) {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "X-Frame-Options": "ALLOWALL",
-        "Cache-Control": "public, max-age=1800",
+        "Cache-Control": "no-store",
       },
     });
   }
