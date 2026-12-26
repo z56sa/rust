@@ -1334,7 +1334,7 @@ export async function GET(req: NextRequest) {
         if (skipData.op) addMark(skipData.op.start, skipData.op.end, '#a855f7');
         else addMark(0, 85, '#a855f7');
         if (skipData.ed) addMark(skipData.ed.start, skipData.ed.end, '#a855f7');
-        else if (dur > 180) addMark(dur - 90, dur, '#a855f7');
+        else if (dur > 180) addMark(Math.max(0, dur - 90), dur, '#a855f7');
       };
 
       player.on('loadedmetadata', drawMarkers);
@@ -1373,6 +1373,11 @@ export async function GET(req: NextRequest) {
           skipBtn.style.display = 'block';
         } else if (skipData.ed && !edSkipped && t >= skipData.ed.start && t < skipData.ed.end) {
           activeTarget = skipData.ed.end;
+          activeKind = 'ed';
+          skipBtn.textContent = 'تخطي النهاية ⏭';
+          skipBtn.style.display = 'block';
+        } else if (!skipData.ed && !edSkipped && Number.isFinite(player.duration) && player.duration > 180 && t >= player.duration - 90 && t < player.duration) {
+          activeTarget = player.duration;
           activeKind = 'ed';
           skipBtn.textContent = 'تخطي النهاية ⏭';
           skipBtn.style.display = 'block';
