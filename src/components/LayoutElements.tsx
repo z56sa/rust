@@ -4,6 +4,7 @@ import Image from "next/image";
 import { SearchBar } from "@/components/SearchBar";
 import { AuthNavButton } from "@/components/AuthNavButton";
 import { AdminNavLink } from "@/components/AdminNavLink";
+import { NotificationsBell } from "@/components/NotificationsBell";
 
 export const Navbar = () => {
   return (
@@ -47,6 +48,7 @@ export const Navbar = () => {
         {/* Left side: Search Bar & Actions */}
         <div className="flex items-center gap-3 min-w-0">
           <SearchBar />
+          <NotificationsBell />
           <AuthNavButton />
         </div>
       </div>
