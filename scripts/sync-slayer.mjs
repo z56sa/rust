@@ -953,6 +953,10 @@ function buildHeroSlides(schedule, animeBySlug, limit = 6) {
 
 async function publishHeroSlides(schedule, animeBySlug, { apply }) {
   if (!schedule.length) return 0;
+  if (process.env.PUBLISH_HERO !== "1") {
+    console.log("[Hero] Skipped overwrite (keep WitAnime hero slides intact).");
+    return 0;
+  }
   const slides = buildHeroSlides(schedule, animeBySlug).filter(
     (slide) => !isContentBlocked(slide.slug)
   );
