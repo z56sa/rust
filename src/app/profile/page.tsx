@@ -8,10 +8,12 @@ import { AnimeStatsCard } from "@/components/AnimeStatsCard";
 import { computeBadges } from "@/lib/badges";
 
 export default function ProfilePage() {
-  const [user, setUser] = useState<{ email: string; name: string; role: string } | null>(null);
+  const [user, setUser] = useState<{ id?: string; email: string; name: string; role: string } | null>(null);
   const [activeTab, setActiveTab] = useState<"overview" | "settings">("overview");
   const [editName, setEditName] = useState("");
   const [editPassword, setEditPassword] = useState("");
+  const [autoNextPref, setAutoNextPref] = useState(true);
+  const [hideSpoilersPref, setHideSpoilersPref] = useState(true);
   const [saving, setSaving] = useState(false);
   const [settingsMsg, setSettingsMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [listCounts, setListCounts] = useState({
@@ -30,6 +32,10 @@ export default function ProfilePage() {
         if (data?.user?.id) {
           setUser(data.user);
           setEditName(data.user.name || "");
+          try {
+            setAutoNextPref(localStorage.getItem("rust_auto_next") !== "0");
+            setHideSpoilersPref(localStorage.getItem("rust_hide_spoilers") !== "0");
+          } catch {}
           return;
         }
         setUser(null);
@@ -209,7 +215,70 @@ export default function ProfilePage() {
               />
             </div>
           </div>
-          <div className="flex items-center justify-between gap-4 pt-2">
+          <div className="border-t border-neutral-800 pt-5 space-y-4">
+            <h3 className="text-sm font-black text-white">تفضيلات المشاهدة</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !autoNextPref;
+                  setAutoNextPref(next);
+                  try { localStorage.setItem("rust_auto_next", next ? "1" : "0"); } catch {}
+                }}
+                className="flex items-center justify-between px-4 py-3 rounded-xl bg-zinc-950/70 border border-neutral-800 hover:border-neutral-600 transition cursor-pointer"
+              >
+                <span className="text-xs font-bold text-neutral-200">تشغيل تلقائي للحلقة التالية</span>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${autoNextPref ? "bg-emerald-500/20 text-emerald-300" : "bg-zinc-800 text-zinc-400"}`}>
+                  {autoNextPref ? "مفعّل" : "متوقف"}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !hideSpoilersPref;
+                  setHideSpoilersPref(next);
+                  try { localStorage.setItem("rust_hide_spoilers", next ? "1" : "0"); } catch {}
+                }}
+                className="flex items-center justify-between px-4 py-3 rounded-xl bg-zinc-950/70 border border-neutral-800 hover:border-neutral-600 transition cursor-pointer"
+              >
+                <span className="text-xs font-bold text-neutral-200">إخفاء تعليقات الحرق تلقائياً</span>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${hideSpoilersPref ? "bg-emerald-500/20 text-emerald-300" : "bg-zinc-800 text-zinc-400"}`}>
+                  {hideSpoilersPref ? "مفعّل" : "متوقف"}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div className="border-t border-neutral-800 pt-5 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2">
+              {user?.id && (
+                <Link
+                  href={`/u/${encodeURIComponent(user.id)}`}
+                  className="px-4 py-2 rounded-xl bg-zinc-900 border border-neutral-700 hover:border-neutral-500 text-xs font-bold text-white transition"
+                >
+                  عرض البروفايل العام
+                </Link>
+              )}
+              <Link
+                href="/profile/avatar"
+                className="px-4 py-2 rounded-xl bg-zinc-900 border border-neutral-700 hover:border-neutral-500 text-xs font-bold text-white transition"
+              >
+                تغيير الصورة الرمزية
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  try { localStorage.removeItem("rust_watch_history_v3"); } catch {}
+                  setSettingsMsg({ type: "ok", text: "تم مسح سجل المشاهدة المحلي بنجاح" });
+                }}
+                className="px-4 py-2 rounded-xl bg-rose-950/40 border border-rose-900/60 hover:bg-rose-900/40 text-xs font-bold text-rose-300 transition cursor-pointer"
+              >
+                مسح سجل المشاهدة
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-4 pt-2 border-t border-neutral-800">
             <div>
               {settingsMsg && (
                 <p className={`text-xs font-bold ${settingsMsg.type === "ok" ? "text-emerald-400" : "text-rose-400"}`}>
