@@ -35,7 +35,7 @@
  * Options:
  *   --base=https://rust-anime-53zy.onrender.com   site base URL
  *   --delay=400                              ms between Anime Slayer requests
- *   --max-new=150                            skip an anime when more episodes than
+ *   --max-new=300                            skip an anime when more episodes than
  *                                            this would be added in one run
  */
 
@@ -68,7 +68,7 @@ const slugArg = args.find((arg) => arg.startsWith("--slug="))?.slice("--slug=".l
 const base = args.find((arg) => arg.startsWith("--base="))?.slice("--base=".length) || "https://rust-anime-53zy.onrender.com";
 const delay = Number(args.find((arg) => arg.startsWith("--delay="))?.slice("--delay=".length) || 800);
 const limit = Number(args.find((arg) => arg.startsWith("--limit="))?.slice("--limit=".length) || 0);
-const maxNew = Number(args.find((arg) => arg.startsWith("--max-new="))?.slice("--max-new=".length) || 150);
+const maxNew = Number(args.find((arg) => arg.startsWith("--max-new="))?.slice("--max-new=".length) || 300);
 const KEY = "rust-fix-2026";
 
 // Words that carry no identifying weight when matching an Anime Slayer title

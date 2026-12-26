@@ -73,6 +73,7 @@ export default function AdminDashboardPage() {
     endEp: 24,
   });
   const [scraping, setScraping] = useState(false);
+  const [pullingEpisodes, setPullingEpisodes] = useState(false);
   const [animesList, setAnimesList] = useState<AnimeItem[]>([]);
   const [animeSearch, setAnimeSearch] = useState("");
   const [visibleAnimes, setVisibleAnimes] = useState(60);
@@ -222,6 +223,40 @@ export default function AdminDashboardPage() {
       setMsg({ type: "error", text: "تعذر جلب الأنميات من قاعدة البيانات" });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const pullEpisodes = async () => {
+    if (!scraperForm.animeId) {
+      setMsg({ type: "error", text: "اختر الأنمي أولاً" });
+      return;
+    }
+    setPullingEpisodes(true);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/admin/pull-episodes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ animeId: scraperForm.animeId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        setMsg({
+          type: "success",
+          text:
+            data.message ||
+            `تم سحب الحلقات: أُضيفت ${data.inserted ?? 0} حلقة إلى قاعدة البيانات.`,
+        });
+      } else {
+        setMsg({
+          type: "error",
+          text: data.error || "تعذر سحب الحلقات من Anime Slayer",
+        });
+      }
+    } catch {
+      setMsg({ type: "error", text: "تعذر الاتصال بالخادم لسحب الحلقات" });
+    } finally {
+      setPullingEpisodes(false);
     }
   };
 
@@ -847,6 +882,10 @@ export default function AdminDashboardPage() {
           <form
             onSubmit={async (e) => {
               e.preventDefault();
+              if (!scraperForm.sourceUrl.trim()) {
+                await pullEpisodes();
+                return;
+              }
               setScraping(true);
               setMsg(null);
               try {
@@ -888,20 +927,47 @@ export default function AdminDashboardPage() {
               </select>
             </div>
 
+            <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3.5 space-y-2">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                  <p className="text-xs font-bold text-emerald-300">
+                    سحب الحلقات الناقصة من Anime Slayer
+                  </p>
+                  <p className="text-[11px] text-neutral-400 mt-0.5">
+                    يجلب قائمة الحلقات كاملةً من المصدر ويملأ الفجوات مباشرة في قاعدة البيانات.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={pullingEpisodes || !scraperForm.animeId}
+                  onClick={pullEpisodes}
+                  className="shrink-0 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  {pullingEpisodes ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      جاري سحب الحلقات...
+                    </>
+                  ) : (
+                    "سحب الحلقات من Anime Slayer"
+                  )}
+                </button>
+              </div>
+            </div>
+
             <div>
               <label className="block text-xs font-bold text-gray-300 mb-1">
-                رابط المصدر الحقيقي للأنمي (WitAnime / Anime4up):
+                رابط المصدر الخارجي (اختياري — WitAnime / Anime4up):
               </label>
               <input
                 type="url"
-                required
-                placeholder="https://witanime.site/anime/solo-leveling-season-2/"
+                placeholder="اتركه فارغاً للسحب المباشر من Anime Slayer"
                 value={scraperForm.sourceUrl}
                 onChange={(e) => setScraperForm({ ...scraperForm, sourceUrl: e.target.value })}
                 className="w-full bg-[#181d2e] border border-gray-700 rounded-xl p-3 text-white text-xs font-mono"
               />
               <span className="text-[11px] text-neutral-500 mt-1 block">
-                تقوم الأداة بزيارة الرابط واستخراج جميع الحلقات تلقائياً من 1 إلى آخر حلقة.
+                اترك الرابط فارغاً واضغط زر البدء لسحب الحلقات الناقصة من Anime Slayer، أو ضع رابط صفحة الأنمي لاستخراج الحلقات والسيرفرات من المصدر.
               </span>
             </div>
 
@@ -930,10 +996,10 @@ export default function AdminDashboardPage() {
 
             <button
               type="submit"
-              disabled={scraping}
+              disabled={scraping || pullingEpisodes}
               className="w-full bg-gradient-to-r from-amber-500 to-rose-600 hover:from-amber-600 hover:to-rose-700 text-white font-extrabold py-3.5 rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer text-sm"
             >
-              {scraping ? (
+              {scraping || pullingEpisodes ? (
                 <>
                   <RefreshCw className="w-4 h-4 animate-spin" />
                   <span>جاري استخراج الحلقات والسيرفرات الحقيقية ورفعها إلى قاعدة البيانات...</span>

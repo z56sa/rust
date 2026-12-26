@@ -178,6 +178,17 @@ export async function POST(req: Request) {
       }
     }
 
+    if (extractedList.length === 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "لم يتم العثور على حلقات قابلة للاستخراج من هذا الرابط. جرّب زر «سحب الحلقات من Anime Slayer» بدلاً منه.",
+        },
+        { status: 422 }
+      );
+    }
+
     return NextResponse.json({
       success: true,
       anime: anime.title,
