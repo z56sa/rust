@@ -37,15 +37,17 @@ export async function GET(req: NextRequest) {
     user_id: string | null;
     parent_id: string | null;
     author_name: string;
+    author_avatar: string | null;
     content: string;
     is_spoiler: boolean;
     likes: number;
     created_at: string;
   }>`
-    SELECT id, user_id, parent_id, author_name, content, is_spoiler, likes, created_at
-    FROM episode_comments
-    WHERE anime_slug = ${slug} AND episode_number = ${ep}
-    ORDER BY created_at DESC
+    SELECT c.id, c.user_id, c.parent_id, c.author_name, u.avatar AS author_avatar, c.content, c.is_spoiler, c.likes, c.created_at
+    FROM episode_comments c
+    LEFT JOIN users u ON u.id = c.user_id
+    WHERE c.anime_slug = ${slug} AND c.episode_number = ${ep}
+    ORDER BY c.created_at DESC
     LIMIT 100
   `;
   return NextResponse.json({
@@ -56,6 +58,7 @@ export async function GET(req: NextRequest) {
       userId: r.user_id,
       parentId: r.parent_id,
       authorName: r.author_name,
+      authorAvatar: r.author_avatar || null,
       content: r.content,
       isSpoiler: Boolean(r.is_spoiler),
       likes: Number(r.likes || 0),

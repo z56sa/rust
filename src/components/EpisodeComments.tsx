@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { MessageSquare, Eye, EyeOff, Send, Reply, Trash2, Flag, ThumbsUp } from "lucide-react";
 
 interface CommentItem {
@@ -8,6 +9,7 @@ interface CommentItem {
   userId?: string | null;
   parentId?: string | null;
   authorName: string;
+  authorAvatar?: string | null;
   content: string;
   isSpoiler: boolean;
   likes?: number;
@@ -225,7 +227,26 @@ export function EpisodeComments({
             return (
               <div key={c.id} className="bg-zinc-950/60 border border-zinc-800/70 rounded-xl p-3.5 space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-zinc-200">{c.authorName}</span>
+                  {c.userId ? (
+                    <Link href={`/u/${encodeURIComponent(c.userId)}`} className="flex items-center gap-2 group">
+                      {c.authorAvatar ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={c.authorAvatar} alt={c.authorName} className="w-7 h-7 rounded-full object-cover border border-zinc-700" />
+                      ) : (
+                        <div className="w-7 h-7 rounded-full bg-purple-600/30 border border-purple-500/40 text-purple-200 font-bold text-xs flex items-center justify-center">
+                          {(c.authorName || "?").slice(0, 1).toUpperCase()}
+                        </div>
+                      )}
+                      <span className="font-bold text-zinc-200 group-hover:text-emerald-400 transition">{c.authorName}</span>
+                    </Link>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-full bg-zinc-800 border border-zinc-700 text-zinc-400 font-bold text-xs flex items-center justify-center">
+                        {(c.authorName || "?").slice(0, 1).toUpperCase()}
+                      </div>
+                      <span className="font-bold text-zinc-200">{c.authorName}</span>
+                    </div>
+                  )}
                   <div className="flex items-center gap-2 text-zinc-500">
                     <span>{new Date(c.createdAt).toLocaleDateString("ar-SA")}</span>
                     <button
