@@ -6,6 +6,7 @@ import * as schema from "./schema";
 // The app used to import the Neon HTTP driver, which only works with Neon URLs.
 // Prisma Postgres is reached over the standard wire protocol, so `pg` is used.
 const candidates = [
+  process.env.SUPABASE_DATABASE_URL,
   process.env.PRISMA_DATABASE_URL,
   process.env.DATABASE_URL,
   process.env.NEON_DATABASE_URL,
