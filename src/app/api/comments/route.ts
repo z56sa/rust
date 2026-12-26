@@ -62,7 +62,11 @@ export async function GET(req: NextRequest) {
   });
 }
 
+const SPOILER_RE =
+  /(مات|ماتت|يموت|تموت|يموتون|قتل|تقتل|يقتل|انقتل|قتلوا|الخائن|خائن|خيانة|النهاية|في النهاية|حرق|المانجا|يخون|تخون|\bdies\b|\bdied\b|\bdead\b|\bdeath\b|\bkilled\b|\bkills\b|\bbetrays\b|\bbetrayal\b|\bspoiler\b|\bmanga\b|\bending\b)/i;
+
 async function detectSpoilerWithGemini(slug: string, episode: number, content: string): Promise<boolean> {
+  if (SPOILER_RE.test(content)) return true;
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return false;
   try {
