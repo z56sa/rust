@@ -10,7 +10,18 @@ export async function GET(req: Request) {
   const auth = await authorizeAdmin(req);
   if (auth.response) return auth.response;
   try {
-    const list = await db.select().from(animes).orderBy(desc(animes.createdAt));
+    const list = await db
+      .select({
+        id: animes.id,
+        slug: animes.slug,
+        title: animes.title,
+        poster: animes.poster,
+        rating: animes.rating,
+        status: animes.status,
+        type: animes.type,
+      })
+      .from(animes)
+      .orderBy(desc(animes.createdAt));
     return NextResponse.json({ success: true, animes: list });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });

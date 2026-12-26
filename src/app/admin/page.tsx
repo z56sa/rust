@@ -74,6 +74,8 @@ export default function AdminDashboardPage() {
   });
   const [scraping, setScraping] = useState(false);
   const [animesList, setAnimesList] = useState<AnimeItem[]>([]);
+  const [animeSearch, setAnimeSearch] = useState("");
+  const [visibleAnimes, setVisibleAnimes] = useState(60);
   const [reports, setReports] = useState<ReportItem[]>([]);
   const [reportsLoading, setReportsLoading] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -203,13 +205,18 @@ export default function AdminDashboardPage() {
   const fetchAnimes = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/animes");
-      const data = await res.json();
-      if (data.success) {
+      const res = await fetch("/api/admin/animes", { cache: "no-store" });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success && Array.isArray(data.animes)) {
         setAnimesList(data.animes);
         if (data.animes.length > 0 && !episodeForm.animeId) {
           setEpisodeForm((prev) => ({ ...prev, animeId: data.animes[0].id }));
         }
+      } else {
+        setMsg({
+          type: "error",
+          text: data.error || "تعذر جلب الأنميات من قاعدة البيانات",
+        });
       }
     } catch {
       setMsg({ type: "error", text: "تعذر جلب الأنميات من قاعدة البيانات" });
@@ -217,6 +224,16 @@ export default function AdminDashboardPage() {
       setLoading(false);
     }
   };
+
+  const filteredAnimes = animeSearch.trim()
+    ? animesList.filter((a) => {
+        const q = animeSearch.trim().toLowerCase();
+        return (
+          String(a.title || "").toLowerCase().includes(q) ||
+          String(a.slug || "").toLowerCase().includes(q)
+        );
+      })
+    : animesList;
 
   useEffect(() => {
     if (isAdmin) fetchAnimes();
@@ -482,7 +499,7 @@ export default function AdminDashboardPage() {
           <div className="flex items-center justify-between border-b border-gray-800 pb-3">
             <h2 className="text-base font-bold text-white flex items-center gap-2">
               <Film className="w-5 h-5 text-rose-500" />
-              الأنميات المحفوظة في قاعدة البيانات ({animesList.length})
+              الأنميات المحفوظة في قاعدة البيانات ({animeSearch.trim() ? `${filteredAnimes.length}/${animesList.length}` : animesList.length})
             </h2>
             <button
               onClick={fetchAnimes}
@@ -493,26 +510,60 @@ export default function AdminDashboardPage() {
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-            {animesList.map((a) => (
-              <div key={a.id} className="bg-[#171b2b] border border-gray-800 p-3 rounded-xl flex gap-3 items-center">
-                <div className="relative w-14 h-18 rounded-lg overflow-hidden bg-gray-900 flex-shrink-0">
-                  <Image referrerPolicy="no-referrer" src={a.poster} alt={a.title} fill className="object-cover" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <h3 className="font-bold text-xs text-white truncate">{a.title}</h3>
-                  <div className="flex items-center gap-2 text-[11px] text-gray-400 mt-1">
-                    <span className="text-white">★ {a.rating}</span>
-                    <span>•</span>
-                    <span>{a.status}</span>
-                    <span>•</span>
-                    <span className="text-rose-400">{a.type}</span>
+          <input
+            type="search"
+            value={animeSearch}
+            onChange={(e) => {
+              setAnimeSearch(e.target.value);
+              setVisibleAnimes(60);
+            }}
+            placeholder="ابحث باسم الأنمي أو الـ slug..."
+            className="w-full bg-[#181d2e] border border-gray-700/70 rounded-lg px-3 py-2.5 text-sm text-white placeholder:text-gray-500"
+          />
+
+          {loading && animesList.length === 0 ? (
+            <div className="py-12 flex items-center justify-center gap-2 text-sm text-gray-400">
+              <RefreshCw className="w-4 h-4 animate-spin" />
+              جاري تحميل الأنميات...
+            </div>
+          ) : filteredAnimes.length === 0 ? (
+            <div className="py-12 text-center text-sm text-gray-400">
+              {animesList.length === 0 ? "لا توجد أنميات محفوظة بعد." : "لا توجد نتائج مطابقة للبحث."}
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                {filteredAnimes.slice(0, visibleAnimes).map((a) => (
+                  <div key={a.id} className="bg-[#171b2b] border border-gray-800 p-3 rounded-xl flex gap-3 items-center">
+                    <div className="relative w-14 h-18 rounded-lg overflow-hidden bg-gray-900 flex-shrink-0">
+                      <Image referrerPolicy="no-referrer" src={a.poster} alt={a.title} fill className="object-cover" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-bold text-xs text-white truncate">{a.title}</h3>
+                      <div className="flex items-center gap-2 text-[11px] text-gray-400 mt-1">
+                        <span className="text-white">★ {a.rating}</span>
+                        <span>•</span>
+                        <span>{a.status}</span>
+                        <span>•</span>
+                        <span className="text-rose-400">{a.type}</span>
+                      </div>
+                      <span className="text-[10px] text-gray-500 font-mono block mt-1">/{a.slug}</span>
+                    </div>
                   </div>
-                  <span className="text-[10px] text-gray-500 font-mono block mt-1">/{a.slug}</span>
-                </div>
+                ))}
               </div>
-            ))}
-          </div>
+              {filteredAnimes.length > visibleAnimes && (
+                <div className="flex justify-center pt-2">
+                  <button
+                    onClick={() => setVisibleAnimes((v) => v + 60)}
+                    className="text-xs bg-gray-800/70 hover:bg-gray-700 text-gray-200 px-4 py-2 rounded-lg"
+                  >
+                    عرض المزيد ({filteredAnimes.length - visibleAnimes} متبقي)
+                  </button>
+                </div>
+              )}
+            </>
+          )}
         </div>
       )}
 
