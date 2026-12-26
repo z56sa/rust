@@ -15,10 +15,57 @@ interface AnimeItem {
   type: string;
 }
 
+interface ReportItem {
+  id: string;
+  name: string | null;
+  email: string | null;
+  type: string;
+  animeSlug: string | null;
+  episodeNumber: string | null;
+  message: string;
+  status: string;
+  createdAt: string | null;
+}
+
+interface SessionUser {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+  avatar?: string;
+}
+
+const REPORT_TYPE_LABELS: Record<string, string> = {
+  "broken-video": "مشكلة في التشغيل",
+  "missing-episode": "حلقة مفقودة",
+  "wrong-anime": "أنمي/حلقة خاطئة",
+  suggestion: "اقتراح",
+  other: "أخرى",
+};
+
+const REPORT_STATUS_LABELS: Record<string, string> = {
+  new: "جديد",
+  in_progress: "قيد المعالجة",
+  resolved: "تم الحل",
+};
+
+function formatReportDate(value: string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString("ar-EG");
+}
+
 export default function AdminDashboardPage() {
   const router = useRouter();
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
-  const [activeTab, setActiveTab] = useState<"animes" | "add-anime" | "add-episode" | "auto-scraper">("animes");
+  const [sessionUser, setSessionUser] = useState<SessionUser | null>(null);
+  const [bootstrap, setBootstrap] = useState<{
+    hasAdmin: boolean;
+    canClaim: boolean;
+    error?: string;
+  } | null>(null);
+  const [claiming, setClaiming] = useState(false);
+  const [activeTab, setActiveTab] = useState<"animes" | "add-anime" | "add-episode" | "auto-scraper" | "reports">("animes");
   const [scraperForm, setScraperForm] = useState({
     animeId: "",
     sourceUrl: "",
@@ -27,29 +74,97 @@ export default function AdminDashboardPage() {
   });
   const [scraping, setScraping] = useState(false);
   const [animesList, setAnimesList] = useState<AnimeItem[]>([]);
+  const [reports, setReports] = useState<ReportItem[]>([]);
+  const [reportsLoading, setReportsLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   useEffect(() => {
     let active = true;
-    fetch("/api/auth/me", { cache: "no-store" })
-      .then((res) => res.json())
-      .then((data) => {
+    (async () => {
+      try {
+        const meRes = await fetch("/api/auth/me", { cache: "no-store" });
+        const me = await meRes.json();
         if (!active) return;
-        const ok = data?.user?.role === "admin";
-        setIsAdmin(ok);
-        if (!ok) router.replace("/login");
-      })
-      .catch(() => {
+        const user = (me?.user || null) as SessionUser | null;
+        setSessionUser(user);
+        const admin = user?.role === "admin";
+        setIsAdmin(admin);
+        if (admin) return;
+
+        const bootRes = await fetch("/api/admin/bootstrap", { cache: "no-store" });
+        const boot = await bootRes.json().catch(() => ({}));
+        if (!active) return;
+        setBootstrap({
+          hasAdmin: Boolean(boot.hasAdmin),
+          canClaim: Boolean(boot.canClaim),
+          error: bootRes.ok ? undefined : boot.error || "تعذر الاتصال بقاعدة البيانات",
+        });
+      } catch {
         if (active) {
           setIsAdmin(false);
-          router.replace("/login");
+          setBootstrap({ hasAdmin: false, canClaim: false, error: "تعذر الاتصال بالخادم" });
         }
-      });
+      }
+    })();
     return () => {
       active = false;
     };
-  }, [router]);
+  }, []);
+
+  const claimAdmin = async () => {
+    setClaiming(true);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/admin/bootstrap", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setMsg({ type: "error", text: data.error || "تعذر تفعيل حساب المشرف" });
+        return;
+      }
+      setSessionUser(data.user);
+      setIsAdmin(true);
+      setBootstrap(null);
+      setMsg({ type: "success", text: "تم تفعيل حسابك كمشرف الموقع بنجاح." });
+      fetchAnimes();
+    } catch {
+      setMsg({ type: "error", text: "تعذر الاتصال بالخادم" });
+    } finally {
+      setClaiming(false);
+    }
+  };
+
+  const fetchReports = async () => {
+    setReportsLoading(true);
+    try {
+      const res = await fetch("/api/reports", { cache: "no-store" });
+      const data = await res.json();
+      if (data.success) setReports(data.reports || []);
+      else setMsg({ type: "error", text: data.error || "تعذر جلب البلاغات" });
+    } catch {
+      setMsg({ type: "error", text: "تعذر جلب البلاغات" });
+    } finally {
+      setReportsLoading(false);
+    }
+  };
+
+  const updateReportStatus = async (id: string, status: string) => {
+    try {
+      const res = await fetch("/api/reports", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setReports((prev) => prev.map((r) => (r.id === id ? { ...r, status } : r)));
+      } else {
+        setMsg({ type: "error", text: data.error || "تعذر تحديث حالة البلاغ" });
+      }
+    } catch {
+      setMsg({ type: "error", text: "تعذر تحديث حالة البلاغ" });
+    }
+  };
 
   // Form: New Anime
   const [animeForm, setAnimeForm] = useState({
@@ -107,6 +222,10 @@ export default function AdminDashboardPage() {
     if (isAdmin) fetchAnimes();
   }, [isAdmin]);
 
+  useEffect(() => {
+    if (isAdmin && activeTab === "reports") fetchReports();
+  }, [isAdmin, activeTab]);
+
   // Submit Anime
   const handleCreateAnime = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -163,7 +282,7 @@ export default function AdminDashboardPage() {
     }
   };
 
-  if (isAdmin === null) {
+  if (isAdmin === null || (isAdmin === false && bootstrap === null)) {
     return (
       <div className="min-h-[50vh] flex items-center justify-center">
         <div className="w-8 h-8 rounded-full border-2 border-white/20 border-t-white animate-spin" />
@@ -172,21 +291,110 @@ export default function AdminDashboardPage() {
   }
 
   if (isAdmin === false) {
+    const dbError = bootstrap?.error;
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center text-center p-6 space-y-4">
         <div className="w-16 h-16 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-500">
           <ShieldAlert className="w-8 h-8" />
         </div>
-        <h1 className="text-2xl font-black text-white">غير مصرح بالدخول</h1>
-        <p className="text-xs text-neutral-400 max-w-md">
-          هذه الصفحة مخصصة للمشرفين فقط. سجّل الدخول بحساب يملك صلاحية الإدارة.
-        </p>
-        <button
-          onClick={() => router.push("/")}
-          className="px-6 py-2 rounded-xl bg-white text-black font-bold text-xs hover:bg-neutral-200 transition-all cursor-pointer"
-        >
-          العودة للرئيسية
-        </button>
+        {msg && (
+          <div
+            className={`max-w-md w-full p-3 rounded-xl border text-xs ${
+              msg.type === "success"
+                ? "bg-emerald-950/60 border-emerald-600/50 text-emerald-300"
+                : "bg-rose-950/60 border-rose-600/50 text-rose-300"
+            }`}
+          >
+            {msg.text}
+          </div>
+        )}
+        {dbError ? (
+          <>
+            <h1 className="text-2xl font-black text-white">تعذر فتح لوحة الإدارة</h1>
+            <p className="text-xs text-neutral-400 max-w-md leading-6">
+              {dbError}. إذا كانت قاعدة بيانات Neon تجاوزت الحصة المجانية، فستعود الخدمة بعد تجديد الدورة أو ترقية الخطة.
+            </p>
+            <button
+              onClick={() => router.refresh()}
+              className="px-6 py-2 rounded-xl bg-white text-black font-bold text-xs hover:bg-neutral-200 transition-all cursor-pointer"
+            >
+              إعادة المحاولة
+            </button>
+          </>
+        ) : !sessionUser ? (
+          <>
+            <h1 className="text-2xl font-black text-white">لوحة الإدارة</h1>
+            <p className="text-xs text-neutral-400 max-w-md leading-6">
+              سجّل الدخول بحسابك للدخول إلى لوحة الإدارة. إذا لم يكن هناك أي حساب بعد، فأول حساب يتم إنشاؤه يصبح مشرف الموقع تلقائياً.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <button
+                onClick={() => router.push("/login")}
+                className="px-6 py-2 rounded-xl bg-white text-black font-bold text-xs hover:bg-neutral-200 transition-all cursor-pointer"
+              >
+                تسجيل الدخول
+              </button>
+              <button
+                onClick={() => router.push("/register")}
+                className="px-6 py-2 rounded-xl bg-rose-600 text-white font-bold text-xs hover:bg-rose-500 transition-all cursor-pointer"
+              >
+                إنشاء أول حساب
+              </button>
+              <button
+                onClick={() => router.push("/")}
+                className="px-6 py-2 rounded-xl bg-zinc-800 text-zinc-200 font-bold text-xs hover:bg-zinc-700 transition-all cursor-pointer"
+              >
+                العودة للرئيسية
+              </button>
+            </div>
+          </>
+        ) : bootstrap?.canClaim ? (
+          <>
+            <h1 className="text-2xl font-black text-white">تفعيل حساب المشرف الأول</h1>
+            <p className="text-xs text-neutral-400 max-w-md leading-6">
+              لا يوجد حساب مشرف على الموقع حالياً، وحسابك <span className="font-mono text-zinc-200">{sessionUser.email}</span> هو أقدم حساب مسجل. اضغط الزر لتفعيله كمشرف الموقع.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <button
+                onClick={claimAdmin}
+                disabled={claiming}
+                className="px-6 py-2.5 rounded-xl bg-emerald-500 text-black font-black text-xs hover:bg-emerald-400 disabled:opacity-50 transition-all cursor-pointer"
+              >
+                {claiming ? "جاري التفعيل..." : "تفعيل حسابي كمشرف"}
+              </button>
+              <button
+                onClick={() => router.push("/")}
+                className="px-6 py-2.5 rounded-xl bg-zinc-800 text-zinc-200 font-bold text-xs hover:bg-zinc-700 transition-all cursor-pointer"
+              >
+                العودة للرئيسية
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <h1 className="text-2xl font-black text-white">غير مصرح بالدخول</h1>
+            <p className="text-xs text-neutral-400 max-w-md leading-6">
+              حسابك <span className="font-mono text-zinc-200">{sessionUser.email}</span> لا يملك صلاحية الإدارة.{" "}
+              {bootstrap?.hasAdmin
+                ? "سجّل الدخول بحساب المشرف."
+                : "يوجد حساب أقدم من حسابك؛ سجّل الدخول به لتفعيله كمشرف."}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <button
+                onClick={() => router.push("/login")}
+                className="px-6 py-2 rounded-xl bg-white text-black font-bold text-xs hover:bg-neutral-200 transition-all cursor-pointer"
+              >
+                تسجيل الدخول بحساب آخر
+              </button>
+              <button
+                onClick={() => router.push("/")}
+                className="px-6 py-2 rounded-xl bg-zinc-800 text-zinc-200 font-bold text-xs hover:bg-zinc-700 transition-all cursor-pointer"
+              >
+                العودة للرئيسية
+              </button>
+            </div>
+          </>
+        )}
       </div>
     );
   }
@@ -241,6 +449,15 @@ export default function AdminDashboardPage() {
           >
             <Sparkles className="w-4 h-4 text-amber-300" />
             جالب الحلقات التلقائي (REA Tool)
+          </button>
+          <button
+            onClick={() => { setActiveTab("reports"); setMsg(null); }}
+            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
+              activeTab === "reports" ? "bg-rose-600 text-white shadow-lg shadow-rose-600/30" : "bg-[#181d2e] text-gray-300 hover:bg-gray-800"
+            }`}
+          >
+            <AlertCircle className="w-4 h-4" />
+            بلاغات الزوار
           </button>
         </div>
       </div>
@@ -678,6 +895,97 @@ export default function AdminDashboardPage() {
               )}
             </button>
           </form>
+        </div>
+      )}
+
+      {/* TAB 5: Visitor reports / contact messages */}
+      {activeTab === "reports" && (
+        <div className="bg-[#121522] border border-gray-800 rounded-2xl p-6 space-y-4">
+          <div className="flex items-center justify-between border-b border-gray-800 pb-3">
+            <h2 className="text-base font-bold text-white flex items-center gap-2">
+              <AlertCircle className="w-5 h-5 text-rose-500" />
+              بلاغات الزوار والرسائل ({reports.length})
+            </h2>
+            <button
+              onClick={fetchReports}
+              className="text-xs text-gray-400 hover:text-white flex items-center gap-1 bg-gray-800/60 px-3 py-1.5 rounded-lg"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${reportsLoading ? "animate-spin" : ""}`} />
+              تحديث
+            </button>
+          </div>
+          {reportsLoading ? (
+            <p className="text-xs text-zinc-400 py-8 text-center">جاري جلب البلاغات...</p>
+          ) : reports.length === 0 ? (
+            <p className="text-xs text-zinc-400 py-8 text-center">لا توجد بلاغات أو رسائل حتى الآن.</p>
+          ) : (
+            <div className="space-y-3">
+              {reports.map((report) => (
+                <div key={report.id} className="bg-[#171b2b] border border-gray-800 rounded-xl p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          report.status === "resolved"
+                            ? "bg-emerald-500/15 text-emerald-400"
+                            : report.status === "in_progress"
+                              ? "bg-amber-500/15 text-amber-400"
+                              : "bg-rose-500/15 text-rose-400"
+                        }`}
+                      >
+                        {REPORT_STATUS_LABELS[report.status] || report.status}
+                      </span>
+                      <span className="text-xs font-bold text-white">
+                        {REPORT_TYPE_LABELS[report.type] || report.type}
+                      </span>
+                    </div>
+                    <span className="text-[10px] text-zinc-500">{formatReportDate(report.createdAt)}</span>
+                  </div>
+
+                  <div className="text-[11px] text-zinc-400 flex flex-wrap gap-x-4 gap-y-1">
+                    {(report.name || report.email) && (
+                      <span>
+                        المرسل: <span className="text-zinc-200">{report.name || "زائر"}</span>
+                        {report.email ? (
+                          <>
+                            {" "}
+                            (<a href={`mailto:${report.email}`} dir="ltr" className="text-cyan-400 hover:underline">{report.email}</a>)
+                          </>
+                        ) : null}
+                      </span>
+                    )}
+                    {report.animeSlug && (
+                      <span>
+                        الأنمي:{" "}
+                        <a
+                          href={`/anime/${report.animeSlug}${report.episodeNumber ? `/watch/${encodeURIComponent(report.episodeNumber)}` : ""}`}
+                          className="text-cyan-400 hover:underline font-mono"
+                          dir="ltr"
+                        >
+                          {report.animeSlug}{report.episodeNumber ? ` #${report.episodeNumber}` : ""}
+                        </a>
+                      </span>
+                    )}
+                  </div>
+
+                  <p className="text-sm text-zinc-200 leading-7 whitespace-pre-wrap break-words">{report.message}</p>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-gray-800/70">
+                    <select
+                      value={report.status}
+                      onChange={(e) => updateReportStatus(report.id, e.target.value)}
+                      className="bg-[#121522] border border-gray-700 rounded-lg px-2.5 py-1.5 text-[11px] text-white"
+                    >
+                      <option value="new">جديد</option>
+                      <option value="in_progress">قيد المعالجة</option>
+                      <option value="resolved">تم الحل</option>
+                    </select>
+                    <span className="text-[10px] text-zinc-500 font-mono" dir="ltr">{report.id}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

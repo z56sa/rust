@@ -17,6 +17,7 @@ export default function ContactForm({ initialSlug = '', initialEpisode = '' }: C
   const [message, setMessage] = useState('');
   const [status, setStatus] = useState<'idle' | 'sending' | 'done' | 'error'>('idle');
   const [feedback, setFeedback] = useState('');
+  const [reportId, setReportId] = useState('');
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,6 +33,7 @@ export default function ContactForm({ initialSlug = '', initialEpisode = '' }: C
       if (!res.ok) throw new Error(data.error || 'تعذر الإرسال');
       setStatus('done');
       setFeedback(data.message || 'تم الإرسال بنجاح');
+      setReportId(data.id || '');
       setMessage('');
     } catch (err: any) {
       setStatus('error');
@@ -45,6 +47,21 @@ export default function ContactForm({ initialSlug = '', initialEpisode = '' }: C
         <CheckCircle2 className="w-10 h-10 text-emerald-400 mx-auto" />
         <p className="text-white font-bold">تم استلام رسالتك</p>
         <p className="text-sm text-zinc-400">{feedback}</p>
+        {reportId && (
+          <div className="text-xs text-zinc-400 space-y-2">
+            <p>
+              رقم البلاغ: <span className="font-mono text-zinc-200" dir="ltr">{reportId}</span>
+              <br />
+              احتفظ بهذا الرقم لتتبع حالة البلاغ لاحقاً.
+            </p>
+            <a
+              href={`/contact?report=${encodeURIComponent(reportId)}#track`}
+              className="inline-flex px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-bold"
+            >
+              تتبع حالة البلاغ
+            </a>
+          </div>
+        )}
         <button
           onClick={() => setStatus('idle')}
           className="mt-2 px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200"

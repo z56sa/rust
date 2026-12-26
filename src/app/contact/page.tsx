@@ -1,4 +1,5 @@
 import ContactForm from '@/components/ContactForm';
+import ReportTracker from '@/components/ReportTracker';
 
 export const metadata = {
   title: 'اتصل بنا | انمي راست',
@@ -21,6 +22,7 @@ export default async function ContactPage({
         </p>
       </div>
       <ContactForm initialSlug={first(sp.anime)} initialEpisode={first(sp.episode)} />
+      <ReportTracker initialId={first(sp.report)} />
     </div>
   );
 }

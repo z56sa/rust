@@ -30,9 +30,12 @@ export async function POST(req: Request) {
 
     const id = "user_" + Date.now();
     const passwordHash = hashPassword(String(password));
-    // Self-registration always creates a normal user. Admin accounts must be
-    // promoted deliberately (database/admin setup), never by claiming an email.
-    const role = "user";
+    // The very first registered account bootstraps the site owner as admin.
+    // Every later self-registration is a normal user; existing normal accounts
+    // are promoted deliberately from the admin screen (oldest account when no
+    // admin exists) or with scripts/promote-admin.mjs.
+    const anyUser = await db.select({ id: users.id }).from(users).limit(1);
+    const role = anyUser.length === 0 ? "admin" : "user";
     const userName = String(name || "").trim() || "مستخدم جديد";
 
     await db.insert(users).values({
@@ -54,7 +57,7 @@ export async function POST(req: Request) {
     const response = NextResponse.json({
       success: true,
       user: sessionData,
-      message: "تم إنشاء الحساب بنجاح",
+      message: role === "admin" ? "تم إنشاء الحساب كأول مشرف للموقع" : "تم إنشاء الحساب بنجاح",
     });
 
     setSessionCookie(response, sessionData, true);

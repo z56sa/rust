@@ -32,7 +32,7 @@ export default function RegisterPage() {
         throw new Error(data.error || "فشل إنشاء الحساب");
       }
 
-      router.push("/");
+      router.push(data.user?.role === "admin" ? "/admin" : "/");
       router.refresh();
     } catch (err: any) {
       setError(err.message || "حدث خطأ أثناء إنشاء الحساب");
@@ -53,8 +53,11 @@ export default function RegisterPage() {
         <h1 className="text-2xl font-bold tracking-tight text-white mb-1.5">
           إنشاء حساب جديد
         </h1>
-        <p className="text-xs text-neutral-400 mb-8">
+        <p className="text-xs text-neutral-400 mb-2">
           انضم إلى مجتمع RustAnime لمتابعة أحدث الأنميات وقائمتك المفضلة
+        </p>
+        <p className="text-[11px] text-amber-400/90 mb-6 text-center leading-5">
+          ملاحظة: إذا لم يكن على الموقع أي حساب بعد، فأول حساب يُنشأ هنا يصبح مشرف الموقع تلقائياً.
         </p>
 
         {/* Error message */}
