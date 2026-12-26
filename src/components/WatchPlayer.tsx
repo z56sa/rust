@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { ExternalLink, Check, Server, Eye, Calendar, Film, Bookmark, Heart, Star, Play, ChevronLeft, ChevronRight, Download, Flag } from 'lucide-react';
 import { AnimeActionButtons } from '@/components/AnimeActionButtons';
+import { EpisodeComments } from '@/components/EpisodeComments';
 import { isEpisodeNumberOnly } from '@/lib/episodeNumber';
 
 interface ServerOption {
@@ -516,6 +517,8 @@ export default function WatchPlayer({
           </div>
         </div>
       )}
+
+      <EpisodeComments animeSlug={animeSlug} episodeNumber={currentEpisode} />
 
     </div>
   );
