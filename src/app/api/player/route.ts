@@ -1314,22 +1314,50 @@ export async function GET(req: NextRequest) {
 
       let skipData = { op: null, ed: null };
       let activeTarget = null;
+      let activeKind = null;
+      let opSkipped = false;
+      let edSkipped = false;
+
+      const drawMarkers = () => {
+        const bar = document.querySelector('.plyr__progress');
+        const dur = Number.isFinite(player.duration) && player.duration > 0 ? player.duration : 0;
+        if (!bar || !dur) return;
+        bar.querySelectorAll('.rust-skip-marker').forEach((el) => el.remove());
+        const addMark = (start, end, color) => {
+          const left = Math.max(0, Math.min(100, (start / dur) * 100));
+          const width = Math.max(0.5, Math.min(100 - left, ((end - start) / dur) * 100));
+          const m = document.createElement('div');
+          m.className = 'rust-skip-marker';
+          m.style.cssText = 'position:absolute;top:50%;transform:translateY(-50%);height:6px;border-radius:3px;pointer-events:none;z-index:2;opacity:0.85;background:' + color + ';left:' + left + '%;width:' + width + '%;';
+          bar.appendChild(m);
+        };
+        if (skipData.op) addMark(skipData.op.start, skipData.op.end, '#f59e0b');
+        else addMark(0, 85, '#f59e0b');
+        if (skipData.ed) addMark(skipData.ed.start, skipData.ed.end, '#38bdf8');
+      };
+
+      player.on('loadedmetadata', drawMarkers);
+      player.on('durationchange', drawMarkers);
+
       const params = new URLSearchParams(window.location.search);
       const qSlug = params.get('slug') || '';
       const qEp = params.get('episode') || '1';
       if (qSlug) {
         fetch('/api/skip-times?slug=' + encodeURIComponent(qSlug) + '&episode=' + encodeURIComponent(qEp))
           .then((r) => r.json())
-          .then((d) => { if (d) skipData = d; })
+          .then((d) => { if (d) { skipData = d; drawMarkers(); } })
           .catch(() => {});
       }
 
       const doSkipIntro = () => {
         const dur = Number.isFinite(player.duration) ? player.duration : 99999;
+        if (activeKind === 'op') opSkipped = true;
+        if (activeKind === 'ed') edSkipped = true;
         if (activeTarget !== null) {
           player.currentTime = Math.min(dur, activeTarget);
         } else {
-          player.currentTime = Math.min(dur, (player.currentTime || 0) + 85);
+          player.currentTime = Math.min(dur, 85);
+          opSkipped = true;
         }
         skipBtn.style.display = 'none';
       };
@@ -1337,16 +1365,19 @@ export async function GET(req: NextRequest) {
 
       player.on('timeupdate', () => {
         const t = player.currentTime || 0;
-        if (skipData.op && t >= skipData.op.start && t < skipData.op.end) {
+        if (skipData.op && !opSkipped && t >= skipData.op.start && t < skipData.op.end) {
           activeTarget = skipData.op.end;
+          activeKind = 'op';
           skipBtn.textContent = 'تخطي المقدمة ⏭';
           skipBtn.style.display = 'block';
-        } else if (skipData.ed && t >= skipData.ed.start && t < skipData.ed.end) {
+        } else if (skipData.ed && !edSkipped && t >= skipData.ed.start && t < skipData.ed.end) {
           activeTarget = skipData.ed.end;
+          activeKind = 'ed';
           skipBtn.textContent = 'تخطي النهاية ⏭';
           skipBtn.style.display = 'block';
-        } else if (!skipData.op && t >= 0 && t < 150) {
+        } else if (!skipData.op && !opSkipped && t >= 0 && t < 85) {
           activeTarget = null;
+          activeKind = 'op';
           skipBtn.textContent = 'تخطي المقدمة ⏭';
           skipBtn.style.display = 'block';
         } else {
