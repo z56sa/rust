@@ -100,14 +100,18 @@ try {
 }
 
 console.log(`Fetching latest episodes from ${baseUrl} (${apply ? "APPLY" : "DRY-RUN"})...`);
-const res = await fetch(baseUrl, { headers: HEADERS, signal: AbortSignal.timeout(20000) });
-if (res.ok) {
-  const html = await res.text();
-  const a4uItems = parseLatestEpisodes(html);
-  console.log(`Found ${a4uItems.length} latest episode cards on Anime4up.`);
-  latest.push(...a4uItems);
-} else {
-  console.warn(`Anime4up HTTP ${res.status}`);
+try {
+  const res = await fetch(baseUrl, { headers: HEADERS, signal: AbortSignal.timeout(20000) });
+  if (res.ok) {
+    const html = await res.text();
+    const a4uItems = parseLatestEpisodes(html);
+    console.log(`Found ${a4uItems.length} latest episode cards on Anime4up.`);
+    latest.push(...a4uItems);
+  } else {
+    console.warn(`Anime4up HTTP ${res.status}`);
+  }
+} catch (err) {
+  console.warn(`Anime4up fetch warning: ${err.message}`);
 }
 
 const animes = await sql`SELECT id, slug, title, japanese_title FROM animes`;
