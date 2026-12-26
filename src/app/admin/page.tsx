@@ -847,7 +847,7 @@ export default function AdminDashboardPage() {
                 أداة جلب واستخراج الحلقات الحقيقية التلقائية (REA Auto-Extractor)
               </h2>
               <p className="text-xs text-neutral-400 mt-1">
-                المزامنة التلقائية مفعّلة عبر GitHub Actions وتعمل كل ساعة لسحب أحدث الحلقات من Anime4up و Anime Slayer تلقائياً.
+                المزامنة التلقائية مفعّلة عبر GitHub Actions وتعمل كل 10 دقائق لسحب أحدث الحلقات من WitAnime و Anime4up و Anime Slayer تلقائياً.
               </p>
             </div>
             <button

@@ -2,9 +2,8 @@ name: Auto Sync Anime & Episodes
 
 on:
   schedule:
-    # Once a day. Hourly runs kept the Neon free-tier compute awake all month
-    # and contributed to exhausting the quota; episodes release daily anyway.
-    - cron: "0 4 * * *"
+    # Runs every 10 minutes automatically for fast episode drops
+    - cron: "*/10 * * * *"
   workflow_dispatch:
 
 concurrency:
