@@ -18,6 +18,7 @@ export type SessionUser = {
 function secret(): Buffer {
   const value =
     process.env.SESSION_SECRET ||
+    process.env.PRISMA_DATABASE_URL ||
     process.env.NEON_DATABASE_URL ||
     process.env.DATABASE_URL ||
     "rust-anime-session-fallback-change-me";

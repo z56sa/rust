@@ -14,7 +14,6 @@
     "render-start": "next start -p 10000 -H 0.0.0.0"
   },
   "dependencies": {
-    "@neondatabase/serverless": "^1.2.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",

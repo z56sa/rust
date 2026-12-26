@@ -9,14 +9,14 @@
  *
  * Usage:
  *   node scripts/match-slayer.mjs                 # dry-run
- *   node scripts/match-slayer.mjs --apply         # write matches to Neon
+ *   node scripts/match-slayer.mjs --apply         # write matches to the database
  *   node scripts/match-slayer.mjs --apply --limit=100 --delay=350
  *   node scripts/match-slayer.mjs --all           # include no-episode titles too
  */
 
 import fs from "node:fs";
 import path from "node:path";
-import { neon } from "@neondatabase/serverless";
+import { resolveDatabaseUrl, createSql } from "./pg-client.mjs";
 
 const args = process.argv.slice(2);
 const apply = args.includes("--apply");
@@ -31,8 +31,8 @@ for (const line of fs.readFileSync(path.join(process.cwd(), ".env"), "utf8").spl
   const i = line.indexOf("=");
   if (i > 0) env[line.slice(0, i).trim()] = line.slice(i + 1).trim();
 }
-const dbUrl = env.NEON_DATABASE_URL || env.DATABASE_URL;
-if (!dbUrl) throw new Error("NEON_DATABASE_URL not found in .env");
+const dbUrl = resolveDatabaseUrl(env);
+if (!dbUrl) throw new Error("PRISMA_DATABASE_URL / DATABASE_URL not found in .env");
 
 const romajiMap = JSON.parse(fs.readFileSync(path.join(process.cwd(), "src/data/animeRomajiMap.json"), "utf8"));
 const staticMap = JSON.parse(fs.readFileSync(path.join(process.cwd(), "src/data/animeSlayerMap.json"), "utf8"));
@@ -295,7 +295,7 @@ async function findMatch(anime) {
   return { id: best.id, name: detailsName, year: detailsYear || best.year };
 }
 
-const sql = neon(dbUrl);
+const sql = createSql(dbUrl);
 async function readRuntimeMap() {
   const rows = await sql`SELECT value FROM app_settings WHERE key = 'slayer_anime_map'`;
   let runtimeMap = {};
@@ -363,7 +363,9 @@ async function main() {
   console.log(`\nDone. Checked ${checked}, matched ${matched}${apply ? ", saved to app_settings" : " (dry-run, not saved)"}.`);
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+main()
+  .catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  })
+  .finally(() => sql.end());

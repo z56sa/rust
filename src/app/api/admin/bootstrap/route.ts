@@ -32,7 +32,7 @@ export async function GET() {
   } catch (error) {
     console.error("Admin bootstrap GET error:", error);
     return NextResponse.json(
-      { success: false, hasAdmin: false, canClaim: false, error: "تعذر الوصول إلى قاعدة البيانات حالياً (تحقق من حصة Neon)" },
+      { success: false, hasAdmin: false, canClaim: false, error: "تعذر الوصول إلى قاعدة البيانات حالياً (تحقق من اتصال قاعدة البيانات)" },
       { status: 503 }
     );
   }
@@ -85,7 +85,7 @@ export async function POST() {
   } catch (error) {
     console.error("Admin bootstrap POST error:", error);
     return NextResponse.json(
-      { success: false, error: "تعذر الوصول إلى قاعدة البيانات حالياً (تحقق من حصة Neon)" },
+      { success: false, error: "تعذر الوصول إلى قاعدة البيانات حالياً (تحقق من اتصال قاعدة البيانات)" },
       { status: 503 }
     );
   }

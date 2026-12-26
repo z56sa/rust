@@ -212,7 +212,7 @@ export default function AdminDashboardPage() {
         }
       }
     } catch {
-      setMsg({ type: "error", text: "تعذر جلب الأنميات من قاعدة بيانات Neon" });
+      setMsg({ type: "error", text: "تعذر جلب الأنميات من قاعدة البيانات" });
     } finally {
       setLoading(false);
     }
@@ -240,7 +240,7 @@ export default function AdminDashboardPage() {
       });
       const data = await res.json();
       if (data.success) {
-        setMsg({ type: "success", text: "تمت إضافة الأنمي بنجاح إلى قاعدة بيانات Neon!" });
+        setMsg({ type: "success", text: "تمت إضافة الأنمي بنجاح إلى قاعدة البيانات!" });
         fetchAnimes();
         setActiveTab("animes");
       } else {
@@ -267,7 +267,7 @@ export default function AdminDashboardPage() {
       });
       const data = await res.json();
       if (data.success) {
-        setMsg({ type: "success", text: `تم رفع الحلقة ${episodeForm.number} وسيرفرات البث بنجاح إلى Neon!` });
+        setMsg({ type: "success", text: `تم رفع الحلقة ${episodeForm.number} وسيرفرات البث بنجاح!` });
         setEpisodeForm((prev) => ({
           ...prev,
           number: (parseInt(prev.number, 10) + 1).toString(),
@@ -312,7 +312,7 @@ export default function AdminDashboardPage() {
           <>
             <h1 className="text-2xl font-black text-white">تعذر فتح لوحة الإدارة</h1>
             <p className="text-xs text-neutral-400 max-w-md leading-6">
-              {dbError}. إذا كانت قاعدة بيانات Neon تجاوزت الحصة المجانية، فستعود الخدمة بعد تجديد الدورة أو ترقية الخطة.
+              {dbError}. تأكد من اتصال قاعدة البيانات (Prisma Postgres) ثم أعد المحاولة.
             </p>
             <button
               onClick={() => router.refresh()}
@@ -409,7 +409,7 @@ export default function AdminDashboardPage() {
             لوحة تحكم راست أنمي (Rust Anime Admin Panel)
           </h1>
           <p className="text-xs text-gray-400 mt-1">
-            إدارة الأنميات، الحلقات، وسيرفرات البث مباشرة على قاعدة بيانات <span className="text-cyan-400 font-mono font-bold">Neon Cloud</span>
+            إدارة الأنميات، الحلقات، وسيرفرات البث مباشرة على قاعدة بيانات <span className="text-cyan-400 font-mono font-bold">Prisma Postgres</span>
           </p>
         </div>
 
@@ -482,7 +482,7 @@ export default function AdminDashboardPage() {
           <div className="flex items-center justify-between border-b border-gray-800 pb-3">
             <h2 className="text-base font-bold text-white flex items-center gap-2">
               <Film className="w-5 h-5 text-rose-500" />
-              الأنميات المحفوظة في Neon Cloud ({animesList.length})
+              الأنميات المحفوظة في قاعدة البيانات ({animesList.length})
             </h2>
             <button
               onClick={fetchAnimes}
@@ -647,7 +647,7 @@ export default function AdminDashboardPage() {
             disabled={loading}
             className="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold py-3 rounded-xl transition-all shadow-lg shadow-rose-600/30 text-sm"
           >
-            {loading ? "جاري الحفظ في Neon..." : "حفظ الأنمي في قاعدة البيانات"}
+            {loading ? "جاري الحفظ في قاعدة البيانات..." : "حفظ الأنمي في قاعدة البيانات"}
           </button>
         </form>
       )}
@@ -746,7 +746,7 @@ export default function AdminDashboardPage() {
             disabled={loading}
             className="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold py-3 rounded-xl transition-all shadow-lg shadow-rose-600/30 text-sm"
           >
-            {loading ? "جاري الإضافة إلى Neon..." : "إضافة الحلقة وسيرفرات البث"}
+            {loading ? "جاري الإضافة إلى قاعدة البيانات..." : "إضافة الحلقة وسيرفرات البث"}
           </button>
         </form>
       )}
@@ -885,7 +885,7 @@ export default function AdminDashboardPage() {
               {scraping ? (
                 <>
                   <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span>جاري استخراج الحلقات والسيرفرات الحقيقية ورفعها إلى Neon...</span>
+                  <span>جاري استخراج الحلقات والسيرفرات الحقيقية ورفعها إلى قاعدة البيانات...</span>
                 </>
               ) : (
                 <>

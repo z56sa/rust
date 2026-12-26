@@ -4,7 +4,7 @@
  *
  * Anime Slayer is blocked from Render's datacenter IPs, but it works from a
  * normal connection. This script fetches the episode lists locally and sends
- * them to the site's maintenance endpoint, which writes them to Neon.
+ * them to the site's maintenance endpoint, which writes them to the database.
  *
  * With --ongoing (the relay timer) AniList also supplies the real broadcast
  * schedule, so episodes the provider has not published yet are still added and

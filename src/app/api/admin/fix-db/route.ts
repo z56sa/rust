@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { neon } from "@neondatabase/serverless";
+import { client } from "@/db";
 import posterMapData from "@/data/animePosterMap.json";
 import posterOverridesData from "@/data/animePosterOverrides.json";
 import extraPostersData from "@/data/animeExtraPosters.json";
@@ -36,12 +36,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const NEON_URL = process.env.NEON_DATABASE_URL;
-  if (!NEON_URL) {
-    return NextResponse.json({ error: "NEON_DATABASE_URL not set" }, { status: 500 });
-  }
-
-  const sql = neon(NEON_URL);
+  const sql = client;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const report: Record<string, any> = {};
 
@@ -716,14 +711,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const NEON_URL = process.env.NEON_DATABASE_URL;
-  if (!NEON_URL) {
-    return NextResponse.json({ error: "NEON_DATABASE_URL not set" }, { status: 500 });
-  }
-
   try {
     const body = (await req.json()) as Record<string, unknown>;
-    const sql = neon(NEON_URL);
+    const sql = client;
 
     // Bulk removal for moderation sweeps. One request deletes the child rows
     // first, then the catalogue rows, so no orphan servers/downloads remain.

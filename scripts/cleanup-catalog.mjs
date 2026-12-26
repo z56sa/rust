@@ -19,8 +19,8 @@ for (const line of fs.readFileSync(path.join(process.cwd(), ".env"), "utf8").spl
   const i = line.indexOf("=");
   if (i > 0) env[line.slice(0, i).trim()] = line.slice(i + 1).trim();
 }
-const dbUrl = env.NEON_DATABASE_URL || env.DATABASE_URL;
-if (!dbUrl) throw new Error("NEON_DATABASE_URL not found in .env");
+const dbUrl = env.PRISMA_DATABASE_URL || env.DATABASE_URL || env.NEON_DATABASE_URL;
+if (!dbUrl) throw new Error("PRISMA_DATABASE_URL / DATABASE_URL not found in .env");
 
 const client = new Client({ connectionString: dbUrl, ssl: { rejectUnauthorized: false } });
 await client.connect();

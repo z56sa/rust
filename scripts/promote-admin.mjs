@@ -10,7 +10,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { neon } from "@neondatabase/serverless";
+import { resolveDatabaseUrl, createSql } from "./pg-client.mjs";
 
 const email = (process.argv[2] || "").trim().toLowerCase();
 if (!email) {
@@ -24,13 +24,15 @@ for (const line of fs.readFileSync(path.join(process.cwd(), ".env"), "utf8").spl
   const i = line.indexOf("=");
   if (i > 0) env[line.slice(0, i).trim()] = line.slice(i + 1).trim();
 }
-const dbUrl = env.NEON_DATABASE_URL || env.DATABASE_URL;
-if (!dbUrl) throw new Error("NEON_DATABASE_URL not found in .env");
+const dbUrl = resolveDatabaseUrl(env);
+if (!dbUrl) throw new Error("PRISMA_DATABASE_URL / DATABASE_URL not found in .env");
 
-const sql = neon(dbUrl);
+const sql = createSql(dbUrl);
 const rows = await sql`UPDATE users SET role = ${role} WHERE lower(email) = ${email} RETURNING id, email, name, role`;
 if (!rows.length) {
   console.log(`No account found for ${email}. Register on the site first.`);
+  await sql.end();
   process.exit(1);
 }
 console.log(`${rows[0].email} -> role=${rows[0].role}`);
+await sql.end();

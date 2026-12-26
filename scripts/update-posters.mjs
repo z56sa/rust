@@ -6,9 +6,9 @@
 // are spaced out and retried with a cooldown.
 //
 // Usage:
-//   NEON_DATABASE_URL=postgres://... node scripts/update-posters.mjs
-//   NEON_DATABASE_URL=... node scripts/update-posters.mjs --dry
-//   NEON_DATABASE_URL=... node scripts/update-posters.mjs --all
+//   PRISMA_DATABASE_URL=postgres://... node scripts/update-posters.mjs
+//   PRISMA_DATABASE_URL=... node scripts/update-posters.mjs --dry
+//   PRISMA_DATABASE_URL=... node scripts/update-posters.mjs --all
 //
 // --dry  only report what would change (no DB writes)
 // --all  re-resolve every row, not only placeholders
@@ -16,21 +16,21 @@
 // Successful lookups are also written to src/data/animeExtraPosters.json so the
 // site keeps the artwork even when the database is not reachable at build time.
 
-import { neon } from "@neondatabase/serverless";
 import fs from "fs";
 import path from "path";
+import { resolveDatabaseUrl, createSql } from "./pg-client.mjs";
 
 const args = new Set(process.argv.slice(2));
 const DRY_RUN = args.has("--dry");
 const ALL = args.has("--all");
 
-const dbUrl = process.env.NEON_DATABASE_URL || process.env.DATABASE_URL;
-if (!dbUrl || !dbUrl.startsWith("postgres")) {
-  console.error("Error: set NEON_DATABASE_URL (postgres://...) first.");
+const dbUrl = resolveDatabaseUrl();
+if (!dbUrl) {
+  console.error("Error: set PRISMA_DATABASE_URL (postgres://...) first.");
   process.exit(1);
 }
 
-const sql = neon(dbUrl);
+const sql = createSql(dbUrl);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const EXTRA_PATH = path.join(process.cwd(), "src/data/animeExtraPosters.json");
@@ -175,7 +175,9 @@ async function main() {
   if (DRY_RUN) console.log("Dry run: database was not modified.");
 }
 
-main().catch((error) => {
-  console.error("Fatal error:", error);
-  process.exit(1);
-});
+main()
+  .catch((error) => {
+    console.error("Fatal error:", error);
+    process.exitCode = 1;
+  })
+  .finally(() => sql.end());

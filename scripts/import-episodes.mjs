@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Import missing episodes from Anime Slayer into the Neon database.
+ * Import missing episodes from Anime Slayer into the PostgreSQL database.
  *
  * Anime Slayer numbers episodes sequentially (1..N) while the site shows the
  * real episode number taken from `episodes.title`. The importer therefore keeps
@@ -12,7 +12,7 @@
  *   node scripts/import-episodes.mjs --all --limit=50 --apply
  *
  * Environment:
- *   NEON_DATABASE_URL=postgres://...
+ *   PRISMA_DATABASE_URL=postgres://...
  */
 
 import { config } from "dotenv";
@@ -43,12 +43,13 @@ const slugArg = args.find((arg) => arg.startsWith("--slug="))?.slice("--slug=".l
 const limitArg = Number(args.find((arg) => arg.startsWith("--limit="))?.slice("--limit=".length) || 0);
 
 const connectionString =
-  process.env.NEON_DATABASE_URL ||
+  process.env.PRISMA_DATABASE_URL ||
   process.env.DATABASE_URL ||
+  process.env.NEON_DATABASE_URL ||
   process.env.PRISMA_DATABASE_URI;
 
 if (!connectionString) {
-  console.error("Missing NEON_DATABASE_URL (or DATABASE_URL) environment variable.");
+  console.error("Missing PRISMA_DATABASE_URL (or DATABASE_URL) environment variable.");
   process.exit(1);
 }
 

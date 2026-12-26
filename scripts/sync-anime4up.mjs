@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 /**
- * Sync latest Arabic-subbed episodes from Anime4up into Neon DB.
+ * Sync latest Arabic-subbed episodes from Anime4up into the PostgreSQL database.
  *
  * Usage:
  *   node scripts/sync-anime4up.mjs           # dry-run
- *   node scripts/sync-anime4up.mjs --apply   # insert missing episodes into Neon
+ *   node scripts/sync-anime4up.mjs --apply   # insert missing episodes into the database
  */
 
 import fs from "node:fs";
 import path from "node:path";
-import { neon } from "@neondatabase/serverless";
+import { resolveDatabaseUrl, createSql } from "./pg-client.mjs";
 
 const apply = process.argv.includes("--apply");
 const baseUrl = (process.env.ANIME4UP_URL || "https://4l.whkz7j5.shop/").replace(/\/+$/, "") + "/";
@@ -22,8 +22,8 @@ if (fs.existsSync(envPath)) {
     if (i > 0) env[line.slice(0, i).trim()] = line.slice(i + 1).trim();
   }
 }
-const dbUrl = process.env.NEON_DATABASE_URL || process.env.DATABASE_URL || env.NEON_DATABASE_URL || env.DATABASE_URL;
-if (!dbUrl) throw new Error("NEON_DATABASE_URL not found");
+const dbUrl = resolveDatabaseUrl(env);
+if (!dbUrl) throw new Error("PRISMA_DATABASE_URL / DATABASE_URL not found");
 
 const HEADERS = {
   "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
@@ -83,7 +83,7 @@ function parseWitAnimeEpisodes(html) {
   return items;
 }
 
-const sql = neon(dbUrl);
+const sql = createSql(dbUrl);
 
 const latest = [];
 const witUrl = (process.env.WITANIME_URL || "https://witanime.site/").replace(/\/+$/, "") + "/";
@@ -218,3 +218,4 @@ for (const item of latest) {
 console.log(
   `Done. latest=${latest.length}, matched=${matched}, unmatched=${unmatched}, inserted=${inserted}, existing=${skippedExisting}, serversSaved=${serversSaved}`
 );
+await sql.end();

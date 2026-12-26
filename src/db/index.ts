@@ -1,29 +1,78 @@
-import { drizzle } from "drizzle-orm/neon-http";
-import { neon } from "@neondatabase/serverless";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
 import * as schema from "./schema";
 
-// v2: Neon PostgreSQL (migrated from Turso - 2026-11-28)
-// Only accept PostgreSQL URLs. A leftover Turso/libsql DATABASE_URL used to be
-// picked up here and crashed the Neon driver with a confusing error.
+// PostgreSQL connection (Prisma Postgres / any standard Postgres server).
+// The app used to import the Neon HTTP driver, which only works with Neon URLs.
+// Prisma Postgres is reached over the standard wire protocol, so `pg` is used.
 const candidates = [
-  process.env.NEON_DATABASE_URL,
+  process.env.PRISMA_DATABASE_URL,
   process.env.DATABASE_URL,
+  process.env.NEON_DATABASE_URL,
   process.env.PRISMA_DATABASE_URI,
 ].filter(Boolean) as string[];
 
-const dbUrl = candidates.find((url) =>
-  url.startsWith("postgres://") || url.startsWith("postgresql://")
+const dbUrl = candidates.find(
+  (url) => url.startsWith("postgres://") || url.startsWith("postgresql://")
 );
 
 if (!dbUrl) {
   throw new Error(
-    "[DB] No PostgreSQL URL found! Set NEON_DATABASE_URL (postgres://...) in environment variables."
+    "[DB] No PostgreSQL URL found! Set PRISMA_DATABASE_URL or DATABASE_URL (postgres://...) in environment variables."
   );
 }
 
-const safeDbUrl = dbUrl.replace(/:\/\/([^@]+)@/, "://***@");
-console.log("[DB] Connecting to Neon via:", safeDbUrl.substring(0, 60) + "...");
+let host = "postgres";
+try {
+  host = new URL(dbUrl).hostname;
+} catch {
+  // keep generic label
+}
+console.log("[DB] Connecting to Postgres via:", host);
 
-const sql = neon(dbUrl);
-export const db = drizzle(sql, { schema });
-export { sql as client };
+const isLocal =
+  /@(localhost|127\.0\.0\.1)[:/]/.test(dbUrl) || /[?&]sslmode=disable(&|$)/.test(dbUrl);
+
+type GlobalWithPool = typeof globalThis & { __rustAnimePgPool?: Pool };
+const globalForPool = globalThis as GlobalWithPool;
+
+const pool =
+  globalForPool.__rustAnimePgPool ??
+  new Pool({
+    connectionString: dbUrl,
+    ssl: isLocal ? undefined : { rejectUnauthorized: false },
+    max: Number(process.env.PG_POOL_MAX || 5),
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 15_000,
+    allowExitOnIdle: true,
+  });
+
+if (!globalForPool.__rustAnimePgPool) {
+  pool.on("error", (error) => {
+    console.error("[DB] idle client error:", error.message);
+  });
+  globalForPool.__rustAnimePgPool = pool;
+}
+
+export const db = drizzle(pool, { schema });
+
+// Neon's `sql` export was a tagged template that returned rows directly.
+// This compatible wrapper keeps existing raw queries working on `pg`.
+export async function client<T = any>(
+  strings: TemplateStringsArray,
+  ...values: unknown[]
+): Promise<T[]> {
+  let text = "";
+  const params: unknown[] = [];
+  for (let i = 0; i < strings.length; i += 1) {
+    text += strings[i];
+    if (i < values.length) {
+      params.push(values[i]);
+      text += `$${params.length}`;
+    }
+  }
+  const result = await pool.query(text, params);
+  return result.rows as T[];
+}
+
+export { pool };

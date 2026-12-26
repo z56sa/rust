@@ -1,5 +1,17 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Database
+
+The app talks to PostgreSQL over the standard wire protocol using `pg` and Drizzle. It works with Prisma Postgres, Neon, or any managed Postgres.
+
+Set the connection string in the environment:
+
+```bash
+PRISMA_DATABASE_URL="postgresql://..."
+```
+
+`DATABASE_URL` is also accepted, and `NEON_DATABASE_URL` is kept only as a legacy fallback. On Render, add `PRISMA_DATABASE_URL` to the service environment variables (and mirror it as a GitHub Actions secret for the sync workflow). Scripts in `scripts/` read `.env` and prefer `PRISMA_DATABASE_URL`.
+
 ## Getting Started
 
 First, run the development server:
