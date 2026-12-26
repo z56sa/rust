@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MessageSquare, Eye, EyeOff, Send, Reply, Trash2 } from "lucide-react";
+import { MessageSquare, Eye, EyeOff, Send, Reply, Trash2, Flag } from "lucide-react";
 
 interface CommentItem {
   id: string;
@@ -103,6 +103,19 @@ export function EpisodeComments({
     }
   }
 
+  async function handleReportSpoiler(id: string) {
+    const res = await fetch("/api/comments", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      setComments((prev) => prev.map((c) => (c.id === id ? { ...c, isSpoiler: true } : c)));
+      setRevealed((r) => ({ ...r, [id]: false }));
+    }
+  }
+
   const topLevel = comments.filter((c) => !c.parentId);
   const repliesByParent = new Map<string, CommentItem[]>();
   for (const c of comments) {
@@ -180,6 +193,16 @@ export function EpisodeComments({
                       <Reply className="w-3.5 h-3.5" />
                       رد
                     </button>
+                    {!c.isSpoiler && (
+                      <button
+                        type="button"
+                        onClick={() => handleReportSpoiler(c.id)}
+                        className="text-zinc-400 hover:text-amber-300 flex items-center gap-1 transition cursor-pointer"
+                      >
+                        <Flag className="w-3 h-3" />
+                        حرق
+                      </button>
+                    )}
                     {c.canDelete && (
                       <button
                         type="button"

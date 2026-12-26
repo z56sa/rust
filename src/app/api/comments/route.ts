@@ -62,6 +62,32 @@ export async function GET(req: NextRequest) {
   });
 }
 
+async function detectSpoilerWithGemini(slug: string, episode: number, content: string): Promise<boolean> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return false;
+  try {
+    const prompt = `You are an anime spoiler detector. Does this comment contain a plot spoiler, twist, death, betrayal, ending, or future event for anime "${slug}" episode ${episode}? Answer strictly YES or NO.\nComment: ${content}`;
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(4000),
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0, maxOutputTokens: 5 },
+        }),
+      }
+    );
+    if (!res.ok) return false;
+    const data = await res.json();
+    const answer = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim().toUpperCase();
+    return answer.startsWith("YES");
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(req: NextRequest) {
   await ensureTable();
   const session = await getSession();
@@ -70,7 +96,7 @@ export async function POST(req: NextRequest) {
   const ep = Number(body.episode || 1);
   const parentId = body.parentId ? String(body.parentId).trim() : null;
   const content = String(body.content || "").trim().slice(0, 1000);
-  const isSpoiler = Boolean(body.isSpoiler);
+  const isSpoiler = Boolean(body.isSpoiler) || (await detectSpoilerWithGemini(slug, ep, content));
   const authorName = (session?.name || String(body.authorName || "").trim() || "زائر").slice(0, 40);
 
   if (!slug || !content) {
@@ -113,5 +139,14 @@ export async function DELETE(req: NextRequest) {
   }
 
   await client`DELETE FROM episode_comments WHERE id = ${id} OR parent_id = ${id}`;
+  return NextResponse.json({ ok: true });
+}
+
+export async function PATCH(req: NextRequest) {
+  await ensureTable();
+  const body = await req.json().catch(() => ({}));
+  const id = String(body.id || "").trim();
+  if (!id) return NextResponse.json({ ok: false, error: "Missing id" }, { status: 400 });
+  await client`UPDATE episode_comments SET is_spoiler = true WHERE id = ${id}`;
   return NextResponse.json({ ok: true });
 }
