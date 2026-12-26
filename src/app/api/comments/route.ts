@@ -118,6 +118,12 @@ export async function POST(req: NextRequest) {
     INSERT INTO episode_comments (id, anime_slug, episode_number, user_id, parent_id, author_name, content, is_spoiler, created_at)
     VALUES (${id}, ${slug}, ${ep}, ${session?.id || null}, ${parentId}, ${authorName}, ${content}, ${isSpoiler}, ${now})
   `;
+  let authorAvatar: string | null = null;
+  if (session?.id) {
+    const uRows = await client<{ avatar: string | null }>`SELECT avatar FROM users WHERE id = ${session.id} LIMIT 1`;
+    authorAvatar = uRows[0]?.avatar || null;
+  }
+
   return NextResponse.json({
     ok: true,
     comment: {
@@ -125,8 +131,10 @@ export async function POST(req: NextRequest) {
       userId: session?.id || null,
       parentId,
       authorName,
+      authorAvatar,
       content,
       isSpoiler,
+      likes: 0,
       createdAt: now,
       canDelete: Boolean(session),
     },
