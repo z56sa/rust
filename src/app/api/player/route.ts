@@ -1331,9 +1331,10 @@ export async function GET(req: NextRequest) {
           m.style.cssText = 'position:absolute;top:50%;transform:translateY(-50%);height:6px;border-radius:3px;pointer-events:none;z-index:2;opacity:0.85;background:' + color + ';left:' + left + '%;width:' + width + '%;';
           bar.appendChild(m);
         };
-        if (skipData.op) addMark(skipData.op.start, skipData.op.end, '#f59e0b');
-        else addMark(0, 85, '#f59e0b');
-        if (skipData.ed) addMark(skipData.ed.start, skipData.ed.end, '#38bdf8');
+        if (skipData.op) addMark(skipData.op.start, skipData.op.end, '#a855f7');
+        else addMark(0, 85, '#a855f7');
+        if (skipData.ed) addMark(skipData.ed.start, skipData.ed.end, '#a855f7');
+        else if (dur > 180) addMark(dur - 90, dur, '#a855f7');
       };
 
       player.on('loadedmetadata', drawMarkers);
