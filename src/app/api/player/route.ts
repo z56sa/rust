@@ -1303,28 +1303,59 @@ export async function GET(req: NextRequest) {
       player.volume = 1;
       player.muted = false;
 
-      // Exact Skip Intro (+85s) button shown only during the intro window
+      // Exact Skip Intro/Outro powered by AniSkip (fallback: +85s)
       const skipBtn = document.createElement('button');
       skipBtn.type = 'button';
       skipBtn.textContent = 'تخطي المقدمة ⏭';
       skipBtn.style.cssText = 'position:fixed;bottom:76px;right:24px;z-index:9999;padding:10px 18px;border-radius:10px;border:1px solid rgba(255,255,255,0.25);background:rgba(15,15,20,0.88);color:#fff;font-size:13px;font-weight:700;cursor:pointer;backdrop-filter:blur(6px);transition:opacity .2s,transform .15s;display:none;';
       skipBtn.onmouseenter = () => { skipBtn.style.background = '#10b981'; skipBtn.style.color = '#000'; };
       skipBtn.onmouseleave = () => { skipBtn.style.background = 'rgba(15,15,20,0.88)'; skipBtn.style.color = '#fff'; };
+      document.body.appendChild(skipBtn);
+
+      let skipData = { op: null, ed: null };
+      let activeTarget = null;
+      const params = new URLSearchParams(window.location.search);
+      const qSlug = params.get('slug') || '';
+      const qEp = params.get('episode') || '1';
+      if (qSlug) {
+        fetch('/api/skip-times?slug=' + encodeURIComponent(qSlug) + '&episode=' + encodeURIComponent(qEp))
+          .then((r) => r.json())
+          .then((d) => { if (d) skipData = d; })
+          .catch(() => {});
+      }
+
       const doSkipIntro = () => {
         const dur = Number.isFinite(player.duration) ? player.duration : 99999;
-        player.currentTime = Math.min(dur, (player.currentTime || 0) + 85);
+        if (activeTarget !== null) {
+          player.currentTime = Math.min(dur, activeTarget);
+        } else {
+          player.currentTime = Math.min(dur, (player.currentTime || 0) + 85);
+        }
         skipBtn.style.display = 'none';
       };
       skipBtn.addEventListener('click', doSkipIntro);
-      document.body.appendChild(skipBtn);
 
       player.on('timeupdate', () => {
         const t = player.currentTime || 0;
-        skipBtn.style.display = (t >= 0 && t < 150) ? 'block' : 'none';
+        if (skipData.op && t >= skipData.op.start && t < skipData.op.end) {
+          activeTarget = skipData.op.end;
+          skipBtn.textContent = 'تخطي المقدمة ⏭';
+          skipBtn.style.display = 'block';
+        } else if (skipData.ed && t >= skipData.ed.start && t < skipData.ed.end) {
+          activeTarget = skipData.ed.end;
+          skipBtn.textContent = 'تخطي النهاية ⏭';
+          skipBtn.style.display = 'block';
+        } else if (!skipData.op && t >= 0 && t < 150) {
+          activeTarget = null;
+          skipBtn.textContent = 'تخطي المقدمة ⏭';
+          skipBtn.style.display = 'block';
+        } else {
+          skipBtn.style.display = 'none';
+        }
       });
       document.addEventListener('keydown', (ev) => {
         if ((ev.key === 's' || ev.key === 'S') && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
-          if ((player.currentTime || 0) < 150) doSkipIntro();
+          if (skipBtn.style.display !== 'none') doSkipIntro();
         }
       });
     });
