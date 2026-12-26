@@ -1302,6 +1302,31 @@ export async function GET(req: NextRequest) {
       // Ensure full volume by default
       player.volume = 1;
       player.muted = false;
+
+      // Exact Skip Intro (+85s) button shown only during the intro window
+      const skipBtn = document.createElement('button');
+      skipBtn.type = 'button';
+      skipBtn.textContent = 'تخطي المقدمة ⏭';
+      skipBtn.style.cssText = 'position:fixed;bottom:76px;right:24px;z-index:9999;padding:10px 18px;border-radius:10px;border:1px solid rgba(255,255,255,0.25);background:rgba(15,15,20,0.88);color:#fff;font-size:13px;font-weight:700;cursor:pointer;backdrop-filter:blur(6px);transition:opacity .2s,transform .15s;display:none;';
+      skipBtn.onmouseenter = () => { skipBtn.style.background = '#10b981'; skipBtn.style.color = '#000'; };
+      skipBtn.onmouseleave = () => { skipBtn.style.background = 'rgba(15,15,20,0.88)'; skipBtn.style.color = '#fff'; };
+      const doSkipIntro = () => {
+        const dur = Number.isFinite(player.duration) ? player.duration : 99999;
+        player.currentTime = Math.min(dur, (player.currentTime || 0) + 85);
+        skipBtn.style.display = 'none';
+      };
+      skipBtn.addEventListener('click', doSkipIntro);
+      document.body.appendChild(skipBtn);
+
+      player.on('timeupdate', () => {
+        const t = player.currentTime || 0;
+        skipBtn.style.display = (t >= 0 && t < 150) ? 'block' : 'none';
+      });
+      document.addEventListener('keydown', (ev) => {
+        if ((ev.key === 's' || ev.key === 'S') && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+          if ((player.currentTime || 0) < 150) doSkipIntro();
+        }
+      });
     });
   </script>
 </body>
