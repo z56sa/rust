@@ -24,7 +24,7 @@ async function ensureTable() {
 }
 
 export async function GET(req: NextRequest) {
-  const session = await getSession(req);
+  const session = await getSession();
   if (!session) return NextResponse.json({ history: [] });
   await ensureTable();
   const rows = await client<{
@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const session = await getSession(req);
+  const session = await getSession();
   if (!session) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   await ensureTable();
   const body = await req.json().catch(() => ({}));

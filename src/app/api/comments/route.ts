@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   await ensureTable();
-  const session = await getSession(req);
+  const session = await getSession();
   const body = await req.json().catch(() => ({}));
   const slug = String(body.slug || "").trim();
   const ep = Number(body.episode || 1);
