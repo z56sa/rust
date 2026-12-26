@@ -46,6 +46,28 @@ export default async function PublicProfilePage({
     `;
   } catch {}
 
+  let commentRows: {
+    id: string;
+    anime_slug: string;
+    episode_number: number;
+    content: string;
+    is_spoiler: boolean;
+    likes: number;
+    created_at: string;
+  }[] = [];
+  try {
+    commentRows = await client`
+      SELECT id, anime_slug, episode_number, content, is_spoiler, likes, created_at
+      FROM episode_comments
+      WHERE user_id = ${user.id}
+      ORDER BY created_at DESC
+      LIMIT 15
+    `;
+  } catch {}
+
+  const totalLikes = commentRows.reduce((s, c) => s + Number(c.likes || 0), 0);
+  const totalEpisodesWatched = historyRows.reduce((s, h) => s + Number(h.episode_number || 1), 0);
+
   const statusLabel: Record<string, string> = {
     watching: "أشاهده حالياً",
     completed: "أكملته",
@@ -55,24 +77,45 @@ export default async function PublicProfilePage({
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-10 space-y-8">
-      <div className="bg-[#121522] border border-zinc-800 rounded-3xl p-6 flex items-center gap-5">
-        {user.avatar ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={user.avatar}
-            alt={user.name}
-            className="w-20 h-20 rounded-full object-cover border-2 border-purple-500/50"
-          />
-        ) : (
-          <div className="w-20 h-20 rounded-full bg-purple-600/30 border-2 border-purple-500/50 text-white font-black text-3xl flex items-center justify-center">
-            {(user.name || "?").slice(0, 1).toUpperCase()}
+      <div className="bg-gradient-to-br from-purple-950/50 via-[#121522] to-zinc-900 border border-zinc-800 rounded-3xl p-6 space-y-6">
+        <div className="flex items-center gap-5">
+          {user.avatar ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={user.avatar}
+              alt={user.name}
+              className="w-20 h-20 rounded-full object-cover border-2 border-purple-500/60"
+            />
+          ) : (
+            <div className="w-20 h-20 rounded-full bg-purple-600/30 border-2 border-purple-500/50 text-white font-black text-3xl flex items-center justify-center">
+              {(user.name || "?").slice(0, 1).toUpperCase()}
+            </div>
+          )}
+          <div className="space-y-1">
+            <h1 className="text-2xl font-black text-white">{user.name}</h1>
+            <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30">
+              {user.role === "admin" ? "إدارة الموقع" : "عضو"}
+            </span>
           </div>
-        )}
-        <div className="space-y-1">
-          <h1 className="text-2xl font-black text-white">{user.name}</h1>
-          <p className="text-xs text-zinc-400">
-            {user.role === "admin" ? "إدارة الموقع" : "عضو"} · {listRows.length} أنمي في القائمة
-          </p>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="bg-black/30 border border-white/10 rounded-2xl p-3.5 text-center">
+            <p className="text-xl font-black text-white">{listRows.length}</p>
+            <p className="text-[11px] text-zinc-400">في القائمة</p>
+          </div>
+          <div className="bg-black/30 border border-white/10 rounded-2xl p-3.5 text-center">
+            <p className="text-xl font-black text-emerald-400">{totalEpisodesWatched}</p>
+            <p className="text-[11px] text-zinc-400">حلقات مشاهدة</p>
+          </div>
+          <div className="bg-black/30 border border-white/10 rounded-2xl p-3.5 text-center">
+            <p className="text-xl font-black text-purple-300">{commentRows.length}</p>
+            <p className="text-[11px] text-zinc-400">التعليقات</p>
+          </div>
+          <div className="bg-black/30 border border-white/10 rounded-2xl p-3.5 text-center">
+            <p className="text-xl font-black text-amber-300">{totalLikes}</p>
+            <p className="text-[11px] text-zinc-400">إعجابات</p>
+          </div>
         </div>
       </div>
 
@@ -101,7 +144,38 @@ export default async function PublicProfilePage({
       )}
 
       <section className="space-y-3">
-        <h2 className="text-lg font-black text-white">قائمة الأنمي</h2>
+        <h2 className="text-lg font-black text-white">آخر التعليقات ({commentRows.length})</h2>
+        {commentRows.length === 0 ? (
+          <p className="text-sm text-zinc-500 bg-zinc-900/40 border border-zinc-800 rounded-2xl p-5 text-center">
+            لا توجد تعليقات بعد.
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {commentRows.map((c) => (
+              <Link
+                key={c.id}
+                href={`/anime/${c.anime_slug}/watch/${c.episode_number}`}
+                className="block bg-zinc-900/60 border border-zinc-800 rounded-2xl p-4 hover:border-purple-500/40 transition space-y-1.5"
+              >
+                <div className="flex items-center justify-between text-[11px] text-zinc-400">
+                  <span className="font-bold text-purple-300">
+                    {c.anime_slug} · الحلقة {c.episode_number}
+                  </span>
+                  <span>
+                    {new Date(Number(c.created_at)).toLocaleDateString("ar-SA")} · 👍 {c.likes || 0}
+                  </span>
+                </div>
+                <p className="text-sm text-zinc-200">
+                  {c.is_spoiler ? "⚠️ تعليق يحتوي على حرق أحداث" : c.content}
+                </p>
+              </Link>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-black text-white">قائمة الأنمي ({listRows.length})</h2>
         {listRows.length === 0 ? (
           <p className="text-sm text-zinc-500 bg-zinc-900/40 border border-zinc-800 rounded-2xl p-6 text-center">
             لم يضف هذا المستخدم أي أنميات إلى قائمته بعد.
