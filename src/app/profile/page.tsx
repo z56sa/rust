@@ -9,6 +9,11 @@ import { computeBadges } from "@/lib/badges";
 
 export default function ProfilePage() {
   const [user, setUser] = useState<{ email: string; name: string; role: string } | null>(null);
+  const [activeTab, setActiveTab] = useState<"overview" | "settings">("overview");
+  const [editName, setEditName] = useState("");
+  const [editPassword, setEditPassword] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [settingsMsg, setSettingsMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [listCounts, setListCounts] = useState({
     favorite: 0,
     watching: 0,
@@ -24,6 +29,7 @@ export default function ProfilePage() {
         if (!active) return;
         if (data?.user?.id) {
           setUser(data.user);
+          setEditName(data.user.name || "");
           return;
         }
         setUser(null);
@@ -123,13 +129,95 @@ export default function ProfilePage() {
 
       {/* Tabs */}
       <div className="flex items-center gap-2 border-b border-neutral-800 pb-2">
-        <button className="px-5 py-2 rounded-xl bg-white text-black font-extrabold text-xs shadow-sm">
+        <button
+          type="button"
+          onClick={() => setActiveTab("overview")}
+          className={`px-5 py-2 rounded-xl text-xs transition cursor-pointer ${
+            activeTab === "overview"
+              ? "bg-white text-black font-extrabold shadow-sm"
+              : "text-neutral-400 hover:text-white font-semibold"
+          }`}
+        >
           نظرة عامة
         </button>
-        <button className="px-5 py-2 rounded-xl text-neutral-400 hover:text-white text-xs font-semibold">
+        <button
+          type="button"
+          onClick={() => setActiveTab("settings")}
+          className={`px-5 py-2 rounded-xl text-xs transition cursor-pointer ${
+            activeTab === "settings"
+              ? "bg-white text-black font-extrabold shadow-sm"
+              : "text-neutral-400 hover:text-white font-semibold"
+          }`}
+        >
           إعدادات الحساب
         </button>
       </div>
+
+      {activeTab === "settings" && (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setSaving(true);
+            setSettingsMsg(null);
+            try {
+              const res = await fetch("/api/user/settings", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  name: editName.trim(),
+                  password: editPassword || undefined,
+                }),
+              });
+              const data = await res.json();
+              if (data.ok && data.user) {
+                setUser(data.user);
+                setEditPassword("");
+                setSettingsMsg({ type: "ok", text: data.message || "تم حفظ الإعدادات بنجاح" });
+              } else {
+                setSettingsMsg({ type: "err", text: data.error || "تعذر حفظ الإعدادات" });
+              }
+            } catch {
+              setSettingsMsg({ type: "err", text: "حدث خطأ أثناء الاتصال بالخادم" });
+            } finally {
+              setSaving(false);
+            }
+          }}
+          className="bg-[#141724] border border-neutral-800 rounded-3xl p-6 space-y-4 max-w-xl"
+        >
+          <h2 className="text-lg font-black text-white">إعدادات الحساب</h2>
+          <div className="space-y-1.5">
+            <label className="text-xs text-neutral-400 block">اسم العرض</label>
+            <input
+              type="text"
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-neutral-800 text-sm text-white focus:outline-none focus:border-purple-500"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs text-neutral-400 block">كلمة مرور جديدة (اختياري)</label>
+            <input
+              type="password"
+              value={editPassword}
+              onChange={(e) => setEditPassword(e.target.value)}
+              placeholder="اتركه فارغاً إن لم ترغب بتغييرها"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-neutral-800 text-sm text-white focus:outline-none focus:border-purple-500"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={saving}
+            className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-black font-black text-sm transition cursor-pointer"
+          >
+            {saving ? "جاري الحفظ..." : "حفظ التغييرات"}
+          </button>
+          {settingsMsg && (
+            <p className={`text-xs font-bold ${settingsMsg.type === "ok" ? "text-emerald-400" : "text-rose-400"}`}>
+              {settingsMsg.text}
+            </p>
+          )}
+        </form>
+      )}
 
       {/* Menu Actions */}
       <div className="space-y-3">
