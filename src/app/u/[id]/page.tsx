@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { client } from "@/db";
 import { AnimeStatsCard } from "@/components/AnimeStatsCard";
+import { computeBadges } from "@/lib/badges";
 
 export const dynamic = "force-dynamic";
 
@@ -68,6 +69,13 @@ export default async function PublicProfilePage({
 
   const totalLikes = commentRows.reduce((s, c) => s + Number(c.likes || 0), 0);
   const totalEpisodesWatched = historyRows.reduce((s, h) => s + Number(h.episode_number || 1), 0);
+  const badges = computeBadges({
+    role: user.role,
+    episodesWatched: totalEpisodesWatched,
+    commentsCount: commentRows.length,
+    likesReceived: totalLikes,
+    listCount: listRows.length,
+  });
 
   const statusLabel: Record<string, string> = {
     watching: "أشاهده حالياً",
@@ -92,11 +100,18 @@ export default async function PublicProfilePage({
               {(user.name || "?").slice(0, 1).toUpperCase()}
             </div>
           )}
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <h1 className="text-2xl font-black text-white">{user.name}</h1>
-            <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30">
-              {user.role === "admin" ? "إدارة الموقع" : "عضو"}
-            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {badges.map((b) => (
+                <span
+                  key={b.id}
+                  className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${b.color}`}
+                >
+                  {b.label}
+                </span>
+              ))}
+            </div>
           </div>
         </div>
 
