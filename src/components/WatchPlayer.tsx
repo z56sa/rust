@@ -86,6 +86,7 @@ export default function WatchPlayer({
 }: WatchPlayerProps) {
   const [selectedServerIndex, setSelectedServerIndex] = useState(0);
   const [autoNext, setAutoNext] = useState(true);
+  const [cinemaMode, setCinemaMode] = useState(false);
   const [nextCountdown, setNextCountdown] = useState<number | null>(null);
   const [copiedShare, setCopiedShare] = useState(false);
   const activeServer = servers[selectedServerIndex] || servers[0];
@@ -175,12 +176,18 @@ export default function WatchPlayer({
   }, [nextCountdown, nextEpisode, animeSlug]);
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-10 relative">
+      {cinemaMode && (
+        <div
+          onClick={() => setCinemaMode(false)}
+          className="fixed inset-0 bg-black/85 backdrop-blur-sm z-20 transition-opacity"
+        />
+      )}
       {/* Upper Section: Video Player + Episode Sidebar (WitAnime Layout) */}
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 items-start">
         
-        {/* Player & Controls (Takes 3 columns on desktop) */}
-        <div className="lg:col-span-3 space-y-4">
+        {/* Player & Controls (Takes 3 columns on desktop, 4 in Cinema Mode) */}
+        <div className={`${cinemaMode ? 'lg:col-span-4 relative z-30' : 'lg:col-span-3'} space-y-4 transition-all`}>
           {/* Episode Top Navigation Bar */}
           <div className="flex items-center justify-between bg-zinc-900/80 border border-zinc-800/80 px-4 py-2.5 rounded-xl text-sm">
             <div className="flex items-center gap-2">
@@ -188,7 +195,18 @@ export default function WatchPlayer({
               <span className="font-bold text-white text-xs sm:text-sm">{animeTitle}{isMovie ? '' : ` - الحلقة ${currentEpisode}`}</span>
             </div>
             
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setCinemaMode((v) => !v)}
+                className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                  cinemaMode
+                    ? 'bg-purple-600 text-white shadow-lg shadow-purple-600/30'
+                    : 'bg-zinc-800 text-zinc-300 hover:text-white hover:bg-zinc-700'
+                }`}
+              >
+                {cinemaMode ? 'إلغاء السينما' : 'وضع السينما'}
+              </button>
               {prevEpisode && (
                 <Link
                   href={`/anime/${animeSlug}/watch/${prevEpisode}`}
@@ -224,7 +242,13 @@ export default function WatchPlayer({
           </div>
 
           {/* Video Iframe Container */}
-          <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black border border-zinc-800/80 shadow-2xl">
+          <div
+            className={`relative aspect-video w-full rounded-2xl overflow-hidden bg-black border transition-all duration-300 ${
+              cinemaMode
+                ? 'border-purple-500/50 shadow-[0_0_90px_rgba(168,85,247,0.32)]'
+                : 'border-zinc-800/80 shadow-2xl'
+            }`}
+          >
             {nextCountdown !== null && nextEpisode && (
               <div className="absolute bottom-20 right-5 z-30 bg-[#121522]/95 border border-purple-500/50 rounded-2xl p-4 shadow-2xl backdrop-blur-md flex flex-col gap-2.5 min-w-[230px]">
                 <p className="text-xs font-bold text-white">
