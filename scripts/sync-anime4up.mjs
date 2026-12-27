@@ -150,6 +150,11 @@ async function extractServers(url) {
       servers.push({ name, url: u, quality: "1080p" });
     };
 
+    for (const m of html.matchAll(/https?:\/\/[^"'\s<>\\]+?\.(?:mp4|m3u8)(?:\?[^"'\s<>\\]*)?/gi)) {
+      const raw = m[0];
+      if (/\.m3u8/i.test(raw)) add(raw, "سيرفر مباشر (HLS)");
+      else add(raw, "سيرفر مباشر (MP4)");
+    }
     for (const m of html.matchAll(/<iframe[^>]+src=["']([^"']+)["']/gi)) {
       add(m[1], "سيرفر عربي");
     }
