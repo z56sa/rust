@@ -9,6 +9,8 @@ import slayerRelay from "@/data/slayerRelay.json";
 
 // In-memory cache for resolved stream URLs
 const streamCache = new Map<string, { url: string; time: number }>();
+// Cache of all real signed quality URLs returned by Anime Slayer for a given primary stream URL
+const streamQualitiesCache = new Map<string, { size: number; url: string }[]>();
 // Episodes the provider definitively does not have (another season, an episode
 // that has not aired yet). Only definitive negatives are remembered, keyed by
 // slug+episode; a transient network or rate-limit failure must never hide a
@@ -1005,6 +1007,19 @@ async function resolveSlayerStream(
       const highStream = streamList.find((s: any) => s.file && s.file.includes("/h.mp4")) || streamList[streamList.length - 1];
       if (highStream?.file) {
         console.log(`[Slayer] SUCCESS: stream URL=${highStream.file.substring(0,60)}...`);
+        const realQualities: { size: number; url: string }[] = [];
+        for (const item of streamList) {
+          const f = typeof item?.file === "string" ? item.file : "";
+          if (!f) continue;
+          const size = f.includes("/h.mp4") ? 1080 : f.includes("/m.mp4") ? 720 : f.includes("/l.mp4") ? 480 : 0;
+          if (size && !realQualities.some((q) => q.size === size)) {
+            realQualities.push({ size, url: f });
+          }
+        }
+        if (realQualities.length > 1) {
+          realQualities.sort((a, b) => b.size - a.size);
+          streamQualitiesCache.set(highStream.file, realQualities);
+        }
         streamCache.set(cacheKey, { url: highStream.file, time: Date.now() });
         writeDbStreamCache(cacheKey, highStream.file);
         return { url: highStream.file, definitive: true };
@@ -1313,7 +1328,9 @@ export async function GET(req: NextRequest) {
 </head>
 <body>
   <video id="player" playsinline controls preload="auto">
-    <source src="${streamUrl}" type="video/mp4" size="1080" />
+    ${(streamQualitiesCache.get(streamUrl) || [{ size: 1080, url: streamUrl }])
+      .map((q) => `<source src="${q.url}" type="video/mp4" size="${q.size}" />`)
+      .join("\n    ")}
     متصفحك لا يدعم تشغيل هذا الفيديو.
   </video>
 
