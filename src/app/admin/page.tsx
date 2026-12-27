@@ -530,6 +530,12 @@ export default function AdminDashboardPage() {
           >
             إدارة الأعضاء
           </Link>
+          <Link
+            href="/admin/status"
+            className="px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition bg-sky-600/20 text-sky-200 hover:bg-sky-600/30 border border-sky-500/40"
+          >
+            حالة النظام
+          </Link>
         </div>
       </div>
 
