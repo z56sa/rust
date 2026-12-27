@@ -37,10 +37,10 @@ export function AdminStatsStrip() {
       {cards.map((c) => (
         <div
           key={c.label}
-          className="bg-[#121522] border border-neutral-800 rounded-2xl p-4 text-center space-y-1"
+          className="bg-[#121522] border border-zinc-800/90 hover:border-purple-500/40 rounded-2xl p-4 text-center space-y-1 transition shadow-sm"
         >
-          <p className={`text-xl font-black ${c.color}`}>{c.value}</p>
-          <p className="text-[11px] text-neutral-400">{c.label}</p>
+          <p className={`text-2xl font-black tracking-tight ${c.color}`}>{c.value}</p>
+          <p className="text-[11px] font-medium text-zinc-400">{c.label}</p>
         </div>
       ))}
     </div>

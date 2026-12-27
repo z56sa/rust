@@ -454,33 +454,44 @@ export default function AdminDashboardPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto py-4">
+    <div className="space-y-6 max-w-6xl mx-auto py-6 px-2 sm:px-0">
       {/* Admin Header */}
-      <div className="bg-[#121522] border border-gray-800 rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black text-white flex items-center gap-2">
-            <span className="w-3 h-3 rounded-full bg-emerald-500 animate-pulse" />
-            لوحة تحكم راست أنمي (Rust Anime Admin Panel)
-          </h1>
-          <p className="text-xs text-gray-400 mt-1">
-            إدارة الأنميات، الحلقات، وسيرفرات البث مباشرة على قاعدة بيانات <span className="text-cyan-400 font-mono font-bold">Prisma Postgres</span>
-          </p>
+      <div className="bg-gradient-to-br from-purple-950/40 via-[#121522] to-[#0f1320] border border-zinc-800/90 rounded-3xl p-6 sm:p-7 space-y-5 shadow-xl">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-black text-white flex items-center gap-2.5">
+              <span className="w-3 h-3 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.7)] animate-pulse" />
+              لوحة تحكم Rust Anime
+            </h1>
+            <p className="text-xs text-zinc-400 mt-1.5">
+              إدارة الأنميات، الحلقات، السيرفرات، البلاغات، والتعليقات — متصل بـ{" "}
+              <span className="text-emerald-400 font-bold">Supabase</span> و{" "}
+              <span className="text-purple-300 font-bold">Prisma Postgres</span>
+            </p>
+          </div>
+          <Link
+            href="/admin/comments"
+            className="shrink-0 px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition bg-purple-600/20 text-purple-200 hover:bg-purple-600/30 border border-purple-500/40"
+          >
+            <MessageSquare className="w-4 h-4" />
+            إدارة التعليقات
+          </Link>
         </div>
 
-        {/* Tab Buttons */}
-        <div className="flex flex-wrap gap-2">
+        {/* Clean Tab Bar */}
+        <div className="flex flex-wrap gap-2 border-t border-zinc-800/80 pt-4">
           <button
             onClick={() => { setActiveTab("animes"); setMsg(null); }}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-              activeTab === "animes" ? "bg-rose-600 text-white shadow-lg shadow-rose-600/30" : "bg-[#181d2e] text-gray-300 hover:bg-gray-800"
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+              activeTab === "animes" ? "bg-white text-black shadow-sm" : "bg-zinc-900/80 text-zinc-300 hover:bg-zinc-800 border border-zinc-800"
             }`}
           >
             الأنميات الحالية
           </button>
           <button
             onClick={() => { setActiveTab("add-anime"); setMsg(null); }}
-            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
-              activeTab === "add-anime" ? "bg-rose-600 text-white shadow-lg shadow-rose-600/30" : "bg-[#181d2e] text-gray-300 hover:bg-gray-800"
+            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+              activeTab === "add-anime" ? "bg-white text-black shadow-sm" : "bg-zinc-900/80 text-zinc-300 hover:bg-zinc-800 border border-zinc-800"
             }`}
           >
             <PlusCircle className="w-4 h-4" />
@@ -488,8 +499,8 @@ export default function AdminDashboardPage() {
           </button>
           <button
             onClick={() => { setActiveTab("add-episode"); setMsg(null); }}
-            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
-              activeTab === "add-episode" ? "bg-rose-600 text-white shadow-lg shadow-rose-600/30" : "bg-[#181d2e] text-gray-300 hover:bg-gray-800"
+            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+              activeTab === "add-episode" ? "bg-white text-black shadow-sm" : "bg-zinc-900/80 text-zinc-300 hover:bg-zinc-800 border border-zinc-800"
             }`}
           >
             <Video className="w-4 h-4" />
@@ -497,29 +508,22 @@ export default function AdminDashboardPage() {
           </button>
           <button
             onClick={() => { setActiveTab("auto-scraper"); setMsg(null); }}
-            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
-              activeTab === "auto-scraper" ? "bg-gradient-to-r from-amber-500 to-rose-600 text-white shadow-lg shadow-rose-600/30" : "bg-[#181d2e] text-amber-400 hover:bg-gray-800 border border-amber-500/30"
+            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+              activeTab === "auto-scraper" ? "bg-gradient-to-r from-amber-500 to-rose-600 text-white shadow-lg shadow-rose-600/20" : "bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 border border-amber-500/30"
             }`}
           >
-            <Sparkles className="w-4 h-4 text-amber-300" />
-            جالب الحلقات التلقائي (REA Tool)
+            <Sparkles className="w-4 h-4" />
+            جالب الحلقات التلقائي
           </button>
           <button
             onClick={() => { setActiveTab("reports"); setMsg(null); }}
-            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
-              activeTab === "reports" ? "bg-rose-600 text-white shadow-lg shadow-rose-600/30" : "bg-[#181d2e] text-gray-300 hover:bg-gray-800"
+            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+              activeTab === "reports" ? "bg-rose-600 text-white shadow-lg shadow-rose-600/20" : "bg-zinc-900/80 text-zinc-300 hover:bg-zinc-800 border border-zinc-800"
             }`}
           >
             <AlertCircle className="w-4 h-4" />
             بلاغات الزوار
           </button>
-          <Link
-            href="/admin/comments"
-            className="px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all bg-[#181d2e] text-purple-300 hover:bg-purple-900/40 border border-purple-500/30"
-          >
-            <MessageSquare className="w-4 h-4" />
-            إدارة التعليقات
-          </Link>
         </div>
       </div>
 
