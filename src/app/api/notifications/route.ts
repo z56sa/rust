@@ -37,15 +37,24 @@ export async function GET() {
       LIMIT 12
     `;
 
-    return NextResponse.json({
-      loggedIn: true,
-      notifications: rows.map((r) => ({
+    const seen = new Set<string>();
+    const uniqueNotifications = [];
+    for (const r of rows) {
+      const key = `${r.anime_slug}:${r.latest_ep}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      uniqueNotifications.push({
         animeSlug: r.anime_slug,
         animeTitle: r.anime_title,
         poster: r.poster,
         episodeNumber: Number(r.latest_ep),
         episodeTitle: r.ep_title,
-      })),
+      });
+    }
+
+    return NextResponse.json({
+      loggedIn: true,
+      notifications: uniqueNotifications,
     });
   } catch (error) {
     console.error("notifications error:", error);
