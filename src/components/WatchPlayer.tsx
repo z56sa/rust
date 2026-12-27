@@ -152,6 +152,16 @@ export default function WatchPlayer({
         ? currentEpisode + 1
         : null;
 
+  useEffect(() => {
+    const onMessage = (ev: MessageEvent) => {
+      if (ev.data?.type === "rust_episode_ended" && autoNext && nextEpisode) {
+        window.location.href = `/anime/${animeSlug}/watch/${nextEpisode}`;
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [autoNext, nextEpisode, animeSlug]);
+
   return (
     <div className="space-y-10">
       {/* Upper Section: Video Player + Episode Sidebar (WitAnime Layout) */}

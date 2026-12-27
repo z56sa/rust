@@ -1337,6 +1337,11 @@ export async function GET(req: NextRequest) {
         }
       });
 
+      // Notify parent WatchPlayer when the episode finishes (for Auto-Next)
+      player.on('ended', () => {
+        try { window.parent.postMessage({ type: 'rust_episode_ended' }, '*'); } catch (e) {}
+      });
+
       // Exact Skip Intro/Outro powered by AniSkip (fallback: +85s)
       const skipBtn = document.createElement('button');
       skipBtn.type = 'button';
