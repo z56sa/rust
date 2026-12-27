@@ -1318,6 +1318,64 @@ export async function GET(req: NextRequest) {
       player.on('waiting', showSpinner);
       player.on('error', hideSpinner);
 
+      // Visual toast notification helper for player actions/shortcuts
+      let toastTimer = null;
+      const actionToast = document.createElement('div');
+      actionToast.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%) translateY(-8px);z-index:9999;padding:7px 14px;border-radius:999px;background:rgba(15,15,20,0.86);border:1px solid rgba(168,85,247,0.5);color:#f3e8ff;font-size:12px;font-weight:700;pointer-events:none;opacity:0;backdrop-filter:blur(6px);transition:opacity .2s,transform .2s;direction:rtl;';
+      document.body.appendChild(actionToast);
+      const showToast = (text) => {
+        try {
+          actionToast.textContent = text;
+          actionToast.style.opacity = '1';
+          actionToast.style.transform = 'translateX(-50%) translateY(0)';
+          if (toastTimer) clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => {
+            actionToast.style.opacity = '0';
+            actionToast.style.transform = 'translateX(-50%) translateY(-8px)';
+          }, 1200);
+        } catch (e) {}
+      };
+      player.on('volumechange', () => {
+        showToast(player.muted ? 'تم كتم الصوت 🔇' : 'الصوت: ' + Math.round((player.volume || 0) * 100) + '% 🔊');
+      });
+      player.on('enterfullscreen', () => showToast('ملء الشاشة ⛶'));
+
+      // Safe auto-retry + manual Retry button on actual stream error
+      let retriedOnce = false;
+      const retryBox = document.createElement('div');
+      retryBox.style.cssText = 'position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;background:rgba(10,10,16,0.82);backdrop-filter:blur(4px);direction:rtl;';
+      retryBox.innerHTML = '<div style="color:#f4f4f5;font-size:14px;font-weight:700;">تعذّر تحميل الفيديو مؤقتاً</div>';
+      const retryBtn = document.createElement('button');
+      retryBtn.type = 'button';
+      retryBtn.textContent = 'إعادة المحاولة ↻';
+      retryBtn.style.cssText = 'padding:9px 18px;border-radius:10px;border:1px solid rgba(168,85,247,0.6);background:#a855f7;color:#fff;font-size:13px;font-weight:800;cursor:pointer;';
+      retryBtn.addEventListener('click', () => {
+        retryBox.style.display = 'none';
+        try { window.location.reload(); } catch (e) {}
+      });
+      retryBox.appendChild(retryBtn);
+      document.body.appendChild(retryBox);
+
+      player.on('playing', () => { retryBox.style.display = 'none'; });
+      player.on('error', () => {
+        if (!retriedOnce) {
+          retriedOnce = true;
+          showToast('جاري إعادة الاتصال بالسيرفر...');
+          setTimeout(() => {
+            try {
+              const v = document.getElementById('player');
+              if (v && typeof v.load === 'function') {
+                v.load();
+                const p = v.play();
+                if (p && typeof p.catch === 'function') p.catch(() => {});
+              }
+            } catch (e) {}
+          }, 1200);
+        } else {
+          retryBox.style.display = 'flex';
+        }
+      });
+
       // RustAnime branded badge + quick speed toggle + keyboard shortcuts helper
       const badge = document.createElement('div');
       badge.textContent = 'RUSTANIME · FHD';
@@ -1339,6 +1397,7 @@ export async function GET(req: NextRequest) {
         player.speed = s;
         speedBtn.textContent = s + 'x';
         speedBtn.style.borderColor = s === 1 ? 'rgba(255,255,255,0.2)' : 'rgba(168,85,247,0.7)';
+        showToast('السرعة: ' + s + 'x');
       });
       document.body.appendChild(speedBtn);
 
