@@ -11,9 +11,12 @@ const LAST_KEY = "lastRandomAnime";
 // A button labelled "أنمي عشوائي". Pressing it fetches a random show and opens
 // it immediately. The last opened slug is remembered (localStorage) and sent as
 // `exclude`, so pressing it again always lands on a different anime.
+const GENRES = ["أكشن", "مغامرة", "كوميديا", "دراما", "فانتازيا", "رومانسي", "غموض", "رعب", "رياضة", "خيال علمي"];
+
 export function RandomAnimeButton({ initial }: { initial: Pick | null }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [genre, setGenre] = useState("");
 
   async function openRandom() {
     if (loading) return;
@@ -28,6 +31,7 @@ export function RandomAnimeButton({ initial }: { initial: Pick | null }) {
 
       const params = new URLSearchParams({ t: String(Date.now()) });
       if (exclude) params.set("exclude", exclude);
+      if (genre) params.set("genre", genre);
 
       const res = await fetch(`/api/random-anime?${params.toString()}`, {
         cache: "no-store",
@@ -53,10 +57,21 @@ export function RandomAnimeButton({ initial }: { initial: Pick | null }) {
   }
 
   return (
-    <div className="flex items-center justify-center gap-3">
+    <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
       <span className="text-xs sm:text-sm text-zinc-500 font-medium">
         لا تعرف ماذا تشاهد؟ جرّب:
       </span>
+      <select
+        value={genre}
+        onChange={(e) => setGenre(e.target.value)}
+        aria-label="اختيار تصنيف"
+        className="bg-zinc-900/90 border border-zinc-700 hover:border-purple-500/60 text-zinc-200 text-xs sm:text-sm font-semibold px-3.5 py-2.5 rounded-full focus:outline-none focus:border-purple-500 cursor-pointer transition"
+      >
+        <option value="">كل التصنيفات</option>
+        {GENRES.map((g) => (
+          <option key={g} value={g}>{g}</option>
+        ))}
+      </select>
       <button
         type="button"
         onClick={openRandom}
