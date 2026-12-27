@@ -28,36 +28,47 @@ async function ensureStreamCacheTable() {
     CREATE TABLE IF NOT EXISTS stream_cache (
       key text PRIMARY KEY,
       url text NOT NULL,
+      qualities text,
       updated_at bigint NOT NULL
     )
   `;
+  await client`ALTER TABLE stream_cache ADD COLUMN IF NOT EXISTS qualities text`;
   streamCacheTableReady = true;
 }
 
 async function readDbStreamCache(key: string): Promise<string | null> {
   try {
     await ensureStreamCacheTable();
-    const rows = await client<{ url: string; updated_at: string }>`
-      SELECT url, updated_at FROM stream_cache WHERE key = ${key} LIMIT 1
+    const rows = await client<{ url: string; qualities: string | null; updated_at: string }>`
+      SELECT url, qualities, updated_at FROM stream_cache WHERE key = ${key} LIMIT 1
     `;
     if (!rows.length) return null;
     const updatedAt = Number(rows[0].updated_at || 0);
     if (Date.now() - updatedAt >= CACHE_TTL) return null;
     streamCache.set(key, { url: rows[0].url, time: updatedAt });
+    if (rows[0].qualities) {
+      try {
+        const parsed = JSON.parse(rows[0].qualities);
+        if (Array.isArray(parsed) && parsed.length > 1) {
+          streamQualitiesCache.set(rows[0].url, parsed);
+        }
+      } catch {}
+    }
     return rows[0].url;
   } catch {
     return null;
   }
 }
 
-function writeDbStreamCache(key: string, url: string) {
+function writeDbStreamCache(key: string, url: string, qualities?: { size: number; url: string }[]) {
   const now = Date.now();
+  const qJson = qualities && qualities.length > 1 ? JSON.stringify(qualities) : null;
   ensureStreamCacheTable()
     .then(() =>
       client`
-        INSERT INTO stream_cache (key, url, updated_at)
-        VALUES (${key}, ${url}, ${now})
-        ON CONFLICT (key) DO UPDATE SET url = EXCLUDED.url, updated_at = EXCLUDED.updated_at
+        INSERT INTO stream_cache (key, url, qualities, updated_at)
+        VALUES (${key}, ${url}, ${qJson}, ${now})
+        ON CONFLICT (key) DO UPDATE SET url = EXCLUDED.url, qualities = EXCLUDED.qualities, updated_at = EXCLUDED.updated_at
       `
     )
     .catch(() => {});
@@ -1021,7 +1032,7 @@ async function resolveSlayerStream(
           streamQualitiesCache.set(highStream.file, realQualities);
         }
         streamCache.set(cacheKey, { url: highStream.file, time: Date.now() });
-        writeDbStreamCache(cacheKey, highStream.file);
+        writeDbStreamCache(cacheKey, highStream.file, realQualities);
         return { url: highStream.file, definitive: true };
       }
     }
