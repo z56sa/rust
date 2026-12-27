@@ -20,7 +20,7 @@ jobs:
       NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
       RELAY_URL: https://rust-anime.hi423179.workers.dev
       SLAYER_BASE: https://rust-anime.hi423179.workers.dev/
-      ANIME4UP_URL: https://4l.whkz7j5.shop/
+      ANIME4UP_URL: https://4x.xnvnex4.shop/
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

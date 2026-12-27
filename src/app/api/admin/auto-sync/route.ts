@@ -76,7 +76,7 @@ export async function POST(req: Request) {
 
   try {
     const witUrl = (process.env.WITANIME_URL || "https://witanime.site/").replace(/\/+$/, "") + "/";
-    const baseUrl = (process.env.ANIME4UP_URL || "https://4l.whkz7j5.shop/").replace(/\/+$/, "") + "/";
+    const baseUrl = (process.env.ANIME4UP_URL || "https://4x.xnvnex4.shop/").replace(/\/+$/, "") + "/";
     const latest: Array<{ title: string; normTitle: string; epNum: number; url: string }> = [];
 
     try {
