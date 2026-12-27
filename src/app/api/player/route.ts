@@ -1303,6 +1303,40 @@ export async function GET(req: NextRequest) {
       player.volume = 1;
       player.muted = false;
 
+      // RustAnime branded badge + keyboard shortcuts helper
+      const badge = document.createElement('div');
+      badge.textContent = 'RUSTANIME · FHD';
+      badge.style.cssText = 'position:fixed;top:16px;left:18px;z-index:9998;padding:4px 10px;border-radius:8px;background:rgba(15,15,20,0.65);border:1px solid rgba(168,85,247,0.45);color:#e9d5ff;font-size:11px;font-weight:800;letter-spacing:0.6px;pointer-events:none;backdrop-filter:blur(4px);opacity:0.9;';
+      document.body.appendChild(badge);
+
+      const helpBtn = document.createElement('button');
+      helpBtn.type = 'button';
+      helpBtn.textContent = '?';
+      helpBtn.title = 'اختصارات الكيبورد';
+      helpBtn.style.cssText = 'position:fixed;top:16px;right:18px;z-index:9998;width:28px;height:28px;border-radius:999px;background:rgba(15,15,20,0.65);border:1px solid rgba(255,255,255,0.2);color:#fff;font-size:13px;font-weight:800;cursor:pointer;backdrop-filter:blur(4px);';
+      const helpBox = document.createElement('div');
+      helpBox.style.cssText = 'position:fixed;top:50px;right:18px;z-index:9999;padding:12px 14px;border-radius:12px;background:rgba(15,15,20,0.92);border:1px solid rgba(168,85,247,0.45);color:#e4e4e7;font-size:12px;line-height:1.9;display:none;backdrop-filter:blur(8px);direction:rtl;text-align:right;';
+      helpBox.innerHTML = '<div><b>Space</b> : تشغيل / إيقاف</div><div><b>S</b> : تخطي المقدمة / النهاية</div><div><b>F</b> : ملء الشاشة</div><div><b>M</b> : كتم / تشغيل الصوت</div><div><b>← / →</b> : تقديم / ترجيع</div>';
+      helpBtn.addEventListener('click', () => {
+        helpBox.style.display = helpBox.style.display === 'none' ? 'block' : 'none';
+      });
+      document.body.appendChild(helpBtn);
+      document.body.appendChild(helpBox);
+
+      // Prefetch next episode stream in background so it opens instantly
+      let prefetchedNext = false;
+      player.on('timeupdate', () => {
+        if (!prefetchedNext && qSlug && Number.isFinite(Number(qEp))) {
+          const t = player.currentTime || 0;
+          if (t >= 30) {
+            prefetchedNext = true;
+            const nextEp = Number(qEp) + 1;
+            fetch('/api/player?slug=' + encodeURIComponent(qSlug) + '&episode=' + encodeURIComponent(String(nextEp)), { priority: 'low' }).catch(() => {});
+            fetch('/api/skip-times?slug=' + encodeURIComponent(qSlug) + '&episode=' + encodeURIComponent(String(nextEp)), { priority: 'low' }).catch(() => {});
+          }
+        }
+      });
+
       // Exact Skip Intro/Outro powered by AniSkip (fallback: +85s)
       const skipBtn = document.createElement('button');
       skipBtn.type = 'button';
