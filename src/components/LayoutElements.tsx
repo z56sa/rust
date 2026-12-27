@@ -41,6 +41,9 @@ export const Navbar = () => {
             <Link href="/schedule" className="hover:text-white transition-colors">
               مواعيد الحلقات
             </Link>
+            <Link href="/discover" className="hover:text-purple-300 text-purple-300/90 transition-colors">
+              استكشف
+            </Link>
             <AdminNavLink />
           </nav>
         </div>
