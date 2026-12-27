@@ -86,6 +86,7 @@ export default function WatchPlayer({
 }: WatchPlayerProps) {
   const [selectedServerIndex, setSelectedServerIndex] = useState(0);
   const [autoNext, setAutoNext] = useState(true);
+  const [nextCountdown, setNextCountdown] = useState<number | null>(null);
   const activeServer = servers[selectedServerIndex] || servers[0];
   const isMovie = animeType === 'Movie';
 
@@ -155,12 +156,22 @@ export default function WatchPlayer({
   useEffect(() => {
     const onMessage = (ev: MessageEvent) => {
       if (ev.data?.type === "rust_episode_ended" && autoNext && nextEpisode) {
-        window.location.href = `/anime/${animeSlug}/watch/${nextEpisode}`;
+        setNextCountdown(5);
       }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [autoNext, nextEpisode, animeSlug]);
+  }, [autoNext, nextEpisode]);
+
+  useEffect(() => {
+    if (nextCountdown === null || !nextEpisode) return;
+    if (nextCountdown <= 0) {
+      window.location.href = `/anime/${animeSlug}/watch/${nextEpisode}`;
+      return;
+    }
+    const timer = setTimeout(() => setNextCountdown((c) => (c === null ? null : c - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [nextCountdown, nextEpisode, animeSlug]);
 
   return (
     <div className="space-y-10">
@@ -213,6 +224,29 @@ export default function WatchPlayer({
 
           {/* Video Iframe Container */}
           <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black border border-zinc-800/80 shadow-2xl">
+            {nextCountdown !== null && nextEpisode && (
+              <div className="absolute bottom-20 right-5 z-30 bg-[#121522]/95 border border-purple-500/50 rounded-2xl p-4 shadow-2xl backdrop-blur-md flex flex-col gap-2.5 min-w-[230px]">
+                <p className="text-xs font-bold text-white">
+                  الحلقة {nextEpisode} ستبدأ خلال{" "}
+                  <span className="text-purple-300 font-black">{nextCountdown}</span> ثوانٍ
+                </p>
+                <div className="flex items-center gap-2">
+                  <Link
+                    href={`/anime/${animeSlug}/watch/${nextEpisode}`}
+                    className="flex-1 text-center px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition"
+                  >
+                    تشغيل الآن
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setNextCountdown(null)}
+                    className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold transition cursor-pointer"
+                  >
+                    إلغاء
+                  </button>
+                </div>
+              </div>
+            )}
             {activeServer ? (
               <iframe
                 src={activeServer.url}

@@ -1337,8 +1337,47 @@ export async function GET(req: NextRequest) {
         }
       });
 
+      // Resume playback from last saved second for this episode
+      const resumeParams = new URLSearchParams(window.location.search);
+      const resumeSlug = resumeParams.get('slug') || '';
+      const resumeEp = resumeParams.get('episode') || '1';
+      const resumeKey = resumeSlug ? 'rust_resume_' + resumeSlug + '_' + resumeEp : '';
+      let lastSavedAt = 0;
+
+      player.on('loadedmetadata', () => {
+        if (!resumeKey) return;
+        try {
+          const saved = Number(localStorage.getItem(resumeKey) || 0);
+          const dur = Number.isFinite(player.duration) ? player.duration : 0;
+          if (saved >= 15 && (!dur || saved < dur - 30)) {
+            player.currentTime = saved;
+            const mm = String(Math.floor(saved / 60)).padStart(2, '0');
+            const ss = String(Math.floor(saved % 60)).padStart(2, '0');
+            const toast = document.createElement('div');
+            toast.textContent = 'تم الاستئناف من ' + mm + ':' + ss;
+            toast.style.cssText = 'position:fixed;bottom:76px;left:24px;z-index:9999;padding:8px 14px;border-radius:10px;background:rgba(15,15,20,0.88);border:1px solid rgba(168,85,247,0.5);color:#e9d5ff;font-size:12px;font-weight:700;backdrop-filter:blur(6px);transition:opacity .3s;';
+            document.body.appendChild(toast);
+            setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 350); }, 3000);
+          }
+        } catch (e) {}
+      });
+
+      player.on('timeupdate', () => {
+        if (!resumeKey) return;
+        const now = Date.now();
+        if (now - lastSavedAt < 5000) return;
+        lastSavedAt = now;
+        try {
+          const t = Math.floor(player.currentTime || 0);
+          if (t >= 10) localStorage.setItem(resumeKey, String(t));
+        } catch (e) {}
+      });
+
       // Notify parent WatchPlayer when the episode finishes (for Auto-Next)
       player.on('ended', () => {
+        if (resumeKey) {
+          try { localStorage.removeItem(resumeKey); } catch (e) {}
+        }
         try { window.parent.postMessage({ type: 'rust_episode_ended' }, '*'); } catch (e) {}
       });
 
