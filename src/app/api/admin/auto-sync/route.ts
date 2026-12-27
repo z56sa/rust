@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { animes, episodes } from "@/db/schema";
+import { animes, episodes, episodeServers } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
 import { authorizeAdmin } from "@/lib/session";
 
@@ -109,6 +109,7 @@ export async function POST(req: Request) {
     let matched = 0;
     let existing = 0;
     let unmatched = 0;
+    let serversSaved = 0;
     const added: string[] = [];
 
     for (const item of latest) {
@@ -125,25 +126,53 @@ export async function POST(req: Request) {
         .where(and(eq(episodes.animeId, anime.id), eq(episodes.number, item.epNum)))
         .limit(1);
 
+      const targetEpId = found.length > 0 ? found[0].id : `${anime.id}_ep_${item.epNum}`;
       if (found.length > 0) {
         existing++;
-        continue;
+      } else {
+        await db
+          .insert(episodes)
+          .values({
+            id: targetEpId,
+            animeId: anime.id,
+            number: item.epNum,
+            title: `الحلقة ${item.epNum}`,
+            duration: "24 دقيقة",
+            isFiller: 0,
+          })
+          .onConflictDoNothing();
+        added.push(`${anime.title} #${item.epNum}`);
       }
 
-      const epId = `${anime.id}_ep_${item.epNum}`;
-      await db
-        .insert(episodes)
-        .values({
-          id: epId,
-          animeId: anime.id,
-          number: item.epNum,
-          title: `الحلقة ${item.epNum}`,
-          duration: "24 دقيقة",
-          isFiller: 0,
-        })
-        .onConflictDoNothing();
-
-      added.push(`${anime.title} #${item.epNum}`);
+      if (item.url) {
+        const hasSrv = await db
+          .select({ id: episodeServers.id })
+          .from(episodeServers)
+          .where(eq(episodeServers.episodeId, targetEpId))
+          .limit(1);
+        if (hasSrv.length === 0) {
+          try {
+            const epRes = await fetch(item.url, { headers: HEADERS, signal: AbortSignal.timeout(8000) });
+            if (epRes.ok) {
+              const epHtml = await epRes.text();
+              const megaMatch = epHtml.match(/href=["'](https?:\/\/(?:www\.)?megamax\.me\/[^"']+)["']/i);
+              if (megaMatch?.[1]) {
+                await db
+                  .insert(episodeServers)
+                  .values({
+                    id: `${targetEpId}_megamax`,
+                    episodeId: targetEpId,
+                    name: "MegaMax (FHD)",
+                    url: megaMatch[1],
+                    quality: "1080p",
+                  })
+                  .onConflictDoNothing();
+                serversSaved++;
+              }
+            }
+          } catch {}
+        }
+      }
     }
 
     return NextResponse.json({
@@ -154,6 +183,7 @@ export async function POST(req: Request) {
       unmatched,
       existing,
       inserted: added.length,
+      serversSaved,
       added,
     });
   } catch (error) {
