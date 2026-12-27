@@ -1318,11 +1318,50 @@ export async function GET(req: NextRequest) {
       player.on('waiting', showSpinner);
       player.on('error', hideSpinner);
 
-      // RustAnime branded badge + keyboard shortcuts helper
+      // RustAnime branded badge + quick speed toggle + keyboard shortcuts helper
       const badge = document.createElement('div');
       badge.textContent = 'RUSTANIME · FHD';
       badge.style.cssText = 'position:fixed;top:16px;left:18px;z-index:9998;padding:4px 10px;border-radius:8px;background:rgba(15,15,20,0.65);border:1px solid rgba(168,85,247,0.45);color:#e9d5ff;font-size:11px;font-weight:800;letter-spacing:0.6px;pointer-events:none;backdrop-filter:blur(4px);opacity:0.9;';
       document.body.appendChild(badge);
+
+      // Quick Speed Toggle (1x -> 1.25x -> 1.5x -> 2x)
+      const speeds = [1, 1.25, 1.5, 2];
+      let speedIdx = 0;
+      const speedBtn = document.createElement('button');
+      speedBtn.type = 'button';
+      speedBtn.textContent = '1x';
+      speedBtn.title = 'تغيير سرعة التشغيل';
+      speedBtn.style.cssText = 'position:fixed;top:16px;left:148px;z-index:9998;padding:4px 10px;border-radius:8px;background:rgba(15,15,20,0.65);border:1px solid rgba(255,255,255,0.2);color:#fff;font-size:11px;font-weight:800;cursor:pointer;backdrop-filter:blur(4px);transition:background .15s;';
+      speedBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        speedIdx = (speedIdx + 1) % speeds.length;
+        const s = speeds[speedIdx];
+        player.speed = s;
+        speedBtn.textContent = s + 'x';
+        speedBtn.style.borderColor = s === 1 ? 'rgba(255,255,255,0.2)' : 'rgba(168,85,247,0.7)';
+      });
+      document.body.appendChild(speedBtn);
+
+      // Double-tap / double-click ±10s like YouTube
+      const showSeekToast = (label, side) => {
+        const el = document.createElement('div');
+        el.textContent = label;
+        el.style.cssText = 'position:fixed;top:50%;' + (side === 'right' ? 'right:12%;' : 'left:12%;') + 'transform:translateY(-50%) scale(0.95);z-index:9999;padding:12px 18px;border-radius:999px;background:rgba(15,15,20,0.78);border:1px solid rgba(168,85,247,0.55);color:#fff;font-size:15px;font-weight:900;pointer-events:none;backdrop-filter:blur(6px);transition:opacity .35s,transform .35s;';
+        document.body.appendChild(el);
+        requestAnimationFrame(() => { el.style.transform = 'translateY(-50%) scale(1.06)'; });
+        setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 360); }, 420);
+      };
+      document.addEventListener('dblclick', (ev) => {
+        if (ev.target && (ev.target.tagName === 'BUTTON' || ev.target.closest('.plyr__controls'))) return;
+        const dur = Number.isFinite(player.duration) ? player.duration : 99999;
+        if (ev.clientX >= window.innerWidth / 2) {
+          player.currentTime = Math.min(dur, (player.currentTime || 0) + 10);
+          showSeekToast('+10s ⏭', 'right');
+        } else {
+          player.currentTime = Math.max(0, (player.currentTime || 0) - 10);
+          showSeekToast('⏮ -10s', 'left');
+        }
+      });
 
       const helpBtn = document.createElement('button');
       helpBtn.type = 'button';
