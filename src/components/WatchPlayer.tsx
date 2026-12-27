@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ExternalLink, Check, Server, Eye, Calendar, Film, Bookmark, Heart, Star, Play, ChevronLeft, ChevronRight, Download, Flag } from 'lucide-react';
+import { ExternalLink, Check, Server, Eye, Calendar, Film, Bookmark, Heart, Star, Play, ChevronLeft, ChevronRight, Download, Flag, Share2 } from 'lucide-react';
 import { AnimeActionButtons } from '@/components/AnimeActionButtons';
 import { EpisodeComments } from '@/components/EpisodeComments';
 import { FinishTimeCalculator } from '@/components/FinishTimeCalculator';
@@ -87,6 +87,7 @@ export default function WatchPlayer({
   const [selectedServerIndex, setSelectedServerIndex] = useState(0);
   const [autoNext, setAutoNext] = useState(true);
   const [nextCountdown, setNextCountdown] = useState<number | null>(null);
+  const [copiedShare, setCopiedShare] = useState(false);
   const activeServer = servers[selectedServerIndex] || servers[0];
   const isMovie = animeType === 'Movie';
 
@@ -307,6 +308,20 @@ export default function WatchPlayer({
                   إبلاغ عن مشكلة
                 </Link>
               )}
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(window.location.href);
+                  } catch {}
+                  setCopiedShare(true);
+                  setTimeout(() => setCopiedShare(false), 2000);
+                }}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-purple-600/20 hover:bg-purple-600/35 border border-purple-500/40 text-purple-200 rounded-lg text-xs font-bold transition cursor-pointer"
+              >
+                {copiedShare ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Share2 className="w-3.5 h-3.5" />}
+                {copiedShare ? 'تم النسخ ✅' : 'مشاركة الحلقة'}
+              </button>
               {activeServer && (
                 <a
                   href={activeServer.url}
