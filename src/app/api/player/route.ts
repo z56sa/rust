@@ -1303,6 +1303,21 @@ export async function GET(req: NextRequest) {
       player.volume = 1;
       player.muted = false;
 
+      // Clean loading spinner while buffering/opening the stream
+      const spinner = document.createElement('div');
+      spinner.style.cssText = 'position:fixed;inset:0;z-index:9997;display:flex;align-items:center;justify-content:center;pointer-events:none;background:rgba(0,0,0,0.35);transition:opacity .25s;';
+      spinner.innerHTML = '<div style="width:44px;height:44px;border-radius:999px;border:3px solid rgba(168,85,247,0.25);border-top-color:#a855f7;animation:rustSpin .75s linear infinite;"></div>';
+      const spinStyle = document.createElement('style');
+      spinStyle.textContent = '@keyframes rustSpin{to{transform:rotate(360deg)}}';
+      document.head.appendChild(spinStyle);
+      document.body.appendChild(spinner);
+      const hideSpinner = () => { spinner.style.opacity = '0'; spinner.style.display = 'none'; };
+      const showSpinner = () => { spinner.style.display = 'flex'; spinner.style.opacity = '1'; };
+      player.on('canplay', hideSpinner);
+      player.on('playing', hideSpinner);
+      player.on('waiting', showSpinner);
+      player.on('error', hideSpinner);
+
       // RustAnime branded badge + keyboard shortcuts helper
       const badge = document.createElement('div');
       badge.textContent = 'RUSTANIME · FHD';
