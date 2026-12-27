@@ -19,6 +19,48 @@ const SLAYER_MISS_TTL = 1000 * 60 * 10;
 // playback instant and protects the relay IP from Anime Slayer's rate limit.
 const CACHE_TTL = 1000 * 60 * 60 * 6;
 
+let streamCacheTableReady = false;
+async function ensureStreamCacheTable() {
+  if (streamCacheTableReady) return;
+  await client`
+    CREATE TABLE IF NOT EXISTS stream_cache (
+      key text PRIMARY KEY,
+      url text NOT NULL,
+      updated_at bigint NOT NULL
+    )
+  `;
+  streamCacheTableReady = true;
+}
+
+async function readDbStreamCache(key: string): Promise<string | null> {
+  try {
+    await ensureStreamCacheTable();
+    const rows = await client<{ url: string; updated_at: string }>`
+      SELECT url, updated_at FROM stream_cache WHERE key = ${key} LIMIT 1
+    `;
+    if (!rows.length) return null;
+    const updatedAt = Number(rows[0].updated_at || 0);
+    if (Date.now() - updatedAt >= CACHE_TTL) return null;
+    streamCache.set(key, { url: rows[0].url, time: updatedAt });
+    return rows[0].url;
+  } catch {
+    return null;
+  }
+}
+
+function writeDbStreamCache(key: string, url: string) {
+  const now = Date.now();
+  ensureStreamCacheTable()
+    .then(() =>
+      client`
+        INSERT INTO stream_cache (key, url, updated_at)
+        VALUES (${key}, ${url}, ${now})
+        ON CONFLICT (key) DO UPDATE SET url = EXCLUDED.url, updated_at = EXCLUDED.updated_at
+      `
+    )
+    .catch(() => {});
+}
+
 // Anime Slayer API credentials & constants
 const SLAYER_CLIENT_ID = "android-app2";
 const SLAYER_CLIENT_SECRET = "7befba6263cc14c90d2f1d6da2c5cf9b251bfbbd";
@@ -559,6 +601,11 @@ async function resolveSlayerStream(
     console.log(`[Slayer] Cache HIT for ${slug} ep${epNum}`);
     return { url: cached.url, definitive: true };
   }
+  const dbCached = await readDbStreamCache(cacheKey);
+  if (dbCached) {
+    console.log(`[Slayer] DB Cache HIT for ${slug} ep${epNum}`);
+    return { url: dbCached, definitive: true };
+  }
 
   const base = baseOverride || (await getSlayerBase());
   // Database slugs sometimes carry the provider's numeric id as a suffix
@@ -959,6 +1006,7 @@ async function resolveSlayerStream(
       if (highStream?.file) {
         console.log(`[Slayer] SUCCESS: stream URL=${highStream.file.substring(0,60)}...`);
         streamCache.set(cacheKey, { url: highStream.file, time: Date.now() });
+        writeDbStreamCache(cacheKey, highStream.file);
         return { url: highStream.file, definitive: true };
       }
     }
