@@ -134,43 +134,31 @@ async function resolveSlayerWithFallback(
   typeHint: string,
   yearHint: number
 ): Promise<{ resolution: { url: string | null; definitive: boolean }; base: string }> {
-  const tried = new Set<string>();
-  const tryBase = async (base: string) => {
-    const normalized = normalizeRelayUrl(base) + "/";
-    if (tried.has(normalized)) return null;
-    tried.add(normalized);
+  const candidates: string[] = [];
+  const add = (b: string) => {
+    const normalized = normalizeRelayUrl(b) + "/";
+    if (normalized && !candidates.includes(normalized)) candidates.push(normalized);
+  };
+
+  add(firstBase);
+  const dbBase = await getDbRelayBase();
+  add(dbBase);
+  add(SLAYER_DIRECT_BASE);
+
+  const racePromises = candidates.map(async (normalized) => {
     const resolution = await resolveSlayerStream(slug, ep, normalized, titleHint, realEp, typeHint, yearHint);
-    return { resolution, base: normalized };
-  };
+    if (resolution.url) return { resolution, base: normalized };
+    throw new Error("no-stream");
+  });
 
-  const first = await tryBase(firstBase);
-  if (first?.resolution.url) return first;
-
-  let last = first || {
-    resolution: { url: null, definitive: false },
-    base: normalizeRelayUrl(firstBase) + "/",
-  };
-
-  if (last.base !== SLAYER_DIRECT_BASE) {
-    const dbBase = await getDbRelayBase();
-    if (normalizeRelayUrl(dbBase) + "/" !== last.base) {
-      const second = await tryBase(dbBase);
-      if (second) {
-        if (second.resolution.url) return second;
-        last = second;
-      }
-    }
+  try {
+    return await Promise.any(racePromises);
+  } catch {
+    return {
+      resolution: { url: null, definitive: false },
+      base: candidates[0] || SLAYER_DIRECT_BASE,
+    };
   }
-
-  if (last.base !== SLAYER_DIRECT_BASE) {
-    const direct = await tryBase(SLAYER_DIRECT_BASE);
-    if (direct) {
-      if (direct.resolution.url || direct.resolution.definitive) return direct;
-      last = direct;
-    }
-  }
-
-  return last;
 }
 
 // Mappings discovered by the sync script are stored in `app_settings` instead of

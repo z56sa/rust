@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Activity, ArrowRight, RefreshCw, CheckCircle2, XCircle } from "lucide-react";
+import { Activity, ArrowRight, RefreshCw, CheckCircle2, XCircle, Database, Trash2 } from "lucide-react";
 
 interface CheckResult {
   name: string;
@@ -13,7 +13,10 @@ interface CheckResult {
 
 export default function AdminStatusPage() {
   const [checks, setChecks] = useState<CheckResult[]>([]);
+  const [cacheCount, setCacheCount] = useState<number>(0);
   const [loading, setLoading] = useState(true);
+  const [clearing, setClearing] = useState(false);
+  const [cacheMsg, setCacheMsg] = useState<string>("");
   const [checkedAt, setCheckedAt] = useState<string>("");
 
   async function runCheck() {
@@ -22,9 +25,27 @@ export default function AdminStatusPage() {
       const res = await fetch("/api/admin/status");
       const data = await res.json();
       if (Array.isArray(data?.checks)) setChecks(data.checks);
+      if (typeof data?.streamCacheCount === "number") setCacheCount(data.streamCacheCount);
       if (data?.checkedAt) setCheckedAt(data.checkedAt);
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function clearCache() {
+    setClearing(true);
+    setCacheMsg("");
+    try {
+      const res = await fetch("/api/admin/status", { method: "DELETE" });
+      const data = await res.json();
+      if (data?.success) {
+        setCacheCount(0);
+        setCacheMsg(data.message || "تم مسح الكاش بنجاح");
+      } else {
+        setCacheMsg(data?.error || "تعذر مسح الكاش");
+      }
+    } finally {
+      setClearing(false);
     }
   }
 
@@ -89,6 +110,28 @@ export default function AdminStatusPage() {
             </span>
           </div>
         ))}
+      </div>
+
+      <div className="bg-[#121522] border border-zinc-800 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <Database className="w-6 h-6 text-purple-400 shrink-0" />
+          <div>
+            <p className="text-sm font-bold text-white">كاش روابط البث (stream_cache)</p>
+            <p className="text-xs text-zinc-400">
+              عدد الحلقات المحفوظة حالياً: <strong className="text-purple-300 font-mono">{cacheCount}</strong>
+              {cacheMsg ? <span className="text-emerald-400 mr-2">· {cacheMsg}</span> : null}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={clearCache}
+          disabled={clearing || cacheCount === 0}
+          className="px-4 py-2 rounded-xl bg-rose-950/40 border border-rose-900/60 hover:bg-rose-900/40 disabled:opacity-50 text-rose-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+          {clearing ? "جاري المسح..." : "مسح الكاش"}
+        </button>
       </div>
     </div>
   );
