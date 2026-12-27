@@ -199,26 +199,13 @@ export default function WatchPlayer({
                 </Link>
               )}
               {nextEpisode && (
-                <>
-                  <button
-                    type="button"
-                    onClick={toggleAutoNext}
-                    className={`px-3 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
-                      autoNext
-                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                        : 'bg-zinc-800 text-zinc-400 hover:text-white border border-transparent'
-                    }`}
-                  >
-                    {autoNext ? 'تشغيل تلقائي: مفعّل' : 'تشغيل تلقائي: متوقف'}
-                  </button>
-                  <Link
-                    href={`/anime/${animeSlug}/watch/${nextEpisode}`}
-                    className="px-3 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white rounded-lg text-xs font-medium flex items-center gap-1 transition"
-                  >
-                    التالية
-                    <ChevronLeft className="w-3.5 h-3.5" />
-                  </Link>
-                </>
+                <Link
+                  href={`/anime/${animeSlug}/watch/${nextEpisode}`}
+                  className="px-3 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white rounded-lg text-xs font-medium flex items-center gap-1 transition"
+                >
+                  التالية
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </Link>
               )}
             </div>
           </div>
