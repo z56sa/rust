@@ -1430,6 +1430,59 @@ export async function GET(req: NextRequest) {
       badge.style.cssText = 'position:fixed;top:16px;left:18px;z-index:9998;padding:4px 10px;border-radius:8px;background:rgba(15,15,20,0.65);border:1px solid rgba(168,85,247,0.45);color:#e9d5ff;font-size:11px;font-weight:800;letter-spacing:0.6px;pointer-events:none;backdrop-filter:blur(4px);opacity:0.9;';
       document.body.appendChild(badge);
 
+      // Quick Quality Selector (1080p / 720p / 480p) without regex, with safe fallback
+      const videoEl = document.getElementById('player');
+      const sourceEl = videoEl ? videoEl.querySelector('source') : null;
+      const primarySrc = sourceEl ? sourceEl.getAttribute('src') || '' : '';
+      if (primarySrc && primarySrc.includes('/h.mp4')) {
+        const qualities = [
+          { label: '1080p', url: primarySrc },
+          { label: '720p', url: primarySrc.replace('/h.mp4', '/m.mp4') },
+          { label: '480p', url: primarySrc.replace('/h.mp4', '/l.mp4') },
+        ];
+        let qIdx = 0;
+        const qBtn = document.createElement('button');
+        qBtn.type = 'button';
+        qBtn.textContent = '1080p';
+        qBtn.title = 'تغيير الجودة';
+        qBtn.style.cssText = 'position:fixed;top:16px;left:200px;z-index:9998;padding:4px 10px;border-radius:8px;background:rgba(15,15,20,0.65);border:1px solid rgba(168,85,247,0.45);color:#e9d5ff;font-size:11px;font-weight:800;cursor:pointer;backdrop-filter:blur(4px);';
+        qBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const prevIdx = qIdx;
+          const prevTime = player.currentTime || 0;
+          const wasPlaying = !player.paused;
+          qIdx = (qIdx + 1) % qualities.length;
+          const target = qualities[qIdx];
+          qBtn.textContent = target.label;
+          showToast('الجودة: ' + target.label);
+          const onFail = () => {
+            videoEl.removeEventListener('error', onFail);
+            qIdx = prevIdx;
+            qBtn.textContent = qualities[prevIdx].label;
+            videoEl.src = qualities[prevIdx].url;
+            videoEl.load();
+            videoEl.currentTime = prevTime;
+            if (wasPlaying) {
+              const p = videoEl.play();
+              if (p && p.catch) p.catch(() => {});
+            }
+            showToast('الجودة غير متوفرة، تم الرجوع إلى ' + qualities[prevIdx].label);
+          };
+          videoEl.addEventListener('error', onFail, { once: true });
+          videoEl.src = target.url;
+          videoEl.load();
+          videoEl.addEventListener('loadedmetadata', () => {
+            videoEl.removeEventListener('error', onFail);
+            videoEl.currentTime = prevTime;
+            if (wasPlaying) {
+              const p = videoEl.play();
+              if (p && p.catch) p.catch(() => {});
+            }
+          }, { once: true });
+        });
+        document.body.appendChild(qBtn);
+      }
+
       // Quick Speed Toggle (1x -> 1.25x -> 1.5x -> 2x)
       const speeds = [1, 1.25, 1.5, 2];
       let speedIdx = 0;
