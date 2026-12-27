@@ -469,13 +469,6 @@ export default function AdminDashboardPage() {
               <span className="text-purple-300 font-bold">Prisma Postgres</span>
             </p>
           </div>
-          <Link
-            href="/admin/comments"
-            className="shrink-0 px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition bg-purple-600/20 text-purple-200 hover:bg-purple-600/30 border border-purple-500/40"
-          >
-            <MessageSquare className="w-4 h-4" />
-            إدارة التعليقات
-          </Link>
         </div>
 
         {/* Clean Tab Bar */}
@@ -524,6 +517,13 @@ export default function AdminDashboardPage() {
             <AlertCircle className="w-4 h-4" />
             بلاغات الزوار
           </button>
+          <Link
+            href="/admin/comments"
+            className="px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition bg-purple-600/20 text-purple-200 hover:bg-purple-600/30 border border-purple-500/40"
+          >
+            <MessageSquare className="w-4 h-4" />
+            إدارة التعليقات
+          </Link>
         </div>
       </div>
 
