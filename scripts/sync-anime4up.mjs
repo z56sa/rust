@@ -155,6 +155,9 @@ async function extractServers(url) {
       if (/\.m3u8/i.test(raw)) add(raw, "سيرفر مباشر (HLS)");
       else add(raw, "سيرفر مباشر (MP4)");
     }
+    for (const m of html.matchAll(/href=["'](https?:\/\/(?:www\.)?megamax\.me\/[^"']+)["']/gi)) {
+      add(m[1], "MegaMax (FHD)");
+    }
     for (const m of html.matchAll(/<iframe[^>]+src=["']([^"']+)["']/gi)) {
       add(m[1], "سيرفر عربي");
     }
