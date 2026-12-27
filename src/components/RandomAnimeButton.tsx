@@ -57,38 +57,25 @@ export function RandomAnimeButton({ initial }: { initial: Pick | null }) {
   }
 
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
-      <span className="text-xs sm:text-sm text-zinc-400 font-medium">
+    <div className="flex items-center justify-center gap-3">
+      <span className="text-xs sm:text-sm text-zinc-500 font-medium">
         لا تعرف ماذا تشاهد؟ جرّب:
       </span>
-      <div className="inline-flex items-center rounded-full bg-[#121522] border border-zinc-800 p-1 shadow-lg">
-        <select
-          value={genre}
-          onChange={(e) => setGenre(e.target.value)}
-          aria-label="اختيار تصنيف"
-          className="bg-transparent text-zinc-200 text-xs sm:text-sm font-semibold px-3.5 py-1.5 rounded-full focus:outline-none cursor-pointer"
-        >
-          <option value="" className="bg-[#121522] text-white">كل التصنيفات</option>
-          {GENRES.map((g) => (
-            <option key={g} value={g} className="bg-[#121522] text-white">{g}</option>
-          ))}
-        </select>
-        <button
-          type="button"
-          onClick={openRandom}
-          disabled={loading}
-          aria-busy={loading}
-          className="group inline-flex items-center gap-2 bg-gradient-to-l from-rose-600 to-rose-500 hover:from-rose-500 hover:to-rose-400 disabled:opacity-70 text-white px-5 py-2 rounded-full font-bold text-xs sm:text-sm shadow-md shadow-rose-900/30 transition-all active:scale-95 cursor-pointer"
-          title="افتح أنميًا عشوائيًا"
-        >
-          {loading ? (
-            <Loader2 className="w-4 h-4 shrink-0 animate-spin" />
-          ) : (
-            <Shuffle className="w-4 h-4 shrink-0 transition-transform group-hover:rotate-180" />
-          )}
-          <span>أنمي عشوائي</span>
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={openRandom}
+        disabled={loading}
+        aria-busy={loading}
+        className="group inline-flex items-center gap-2 bg-gradient-to-l from-rose-600 to-rose-500 hover:from-rose-500 hover:to-rose-400 disabled:opacity-70 text-white px-6 py-2.5 rounded-full font-bold text-xs sm:text-sm shadow-lg shadow-rose-900/30 transition-all hover:scale-105 active:scale-95 cursor-pointer"
+        title="افتح أنميًا عشوائيًا"
+      >
+        {loading ? (
+          <Loader2 className="w-4 h-4 shrink-0 animate-spin" />
+        ) : (
+          <Shuffle className="w-4 h-4 shrink-0 transition-transform group-hover:rotate-180" />
+        )}
+        <span>أنمي عشوائي</span>
+      </button>
     </div>
   );
 }
