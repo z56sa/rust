@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  compress: true,
+  poweredByHeader: false,
   images: {
     // Local artwork lives in /public, including cache-busted logos such as
     // /brand-logo.jpg?v=3. Allow every local path so next/image can optimize it.

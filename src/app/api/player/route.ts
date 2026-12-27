@@ -1241,9 +1241,9 @@ export async function GET(req: NextRequest) {
       object-fit: contain;
     }
     :root {
-      --plyr-color-main: #ffffff;
+      --plyr-color-main: #a855f7;
       --plyr-video-control-color: #ffffff;
-      --plyr-video-control-color-hover: #ffffff;
+      --plyr-video-control-color-hover: #e9d5ff;
     }
   </style>
 </head>
