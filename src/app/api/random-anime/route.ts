@@ -17,7 +17,10 @@ export async function GET(req: NextRequest) {
 
   if (genre) {
     try {
-      const conditions = [ilike(animes.genres, `%${genre}%`)];
+      const conditions = [
+        ilike(animes.genres, `%${genre}%`),
+        sql`EXISTS (SELECT 1 FROM episodes e WHERE e.anime_id = ${animes.id})`,
+      ];
       if (exclude) conditions.push(ne(animes.slug, exclude));
       if (BLOCKED_SLUGS.length > 0) conditions.push(notInArray(animes.slug, BLOCKED_SLUGS));
       const rows = await readDb
