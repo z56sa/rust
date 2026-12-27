@@ -2,8 +2,10 @@
 
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { PlusCircle, Film, Tv, Video, CheckCircle2, AlertCircle, RefreshCw, ShieldAlert, Sparkles, DownloadCloud, Play } from "lucide-react";
+import { PlusCircle, Film, Tv, Video, CheckCircle2, AlertCircle, RefreshCw, ShieldAlert, Sparkles, DownloadCloud, Play, MessageSquare } from "lucide-react";
+import { AdminStatsStrip } from "@/components/AdminStatsStrip";
 
 interface AnimeItem {
   id: string;
@@ -511,8 +513,17 @@ export default function AdminDashboardPage() {
             <AlertCircle className="w-4 h-4" />
             بلاغات الزوار
           </button>
+          <Link
+            href="/admin/comments"
+            className="px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all bg-[#181d2e] text-purple-300 hover:bg-purple-900/40 border border-purple-500/30"
+          >
+            <MessageSquare className="w-4 h-4" />
+            إدارة التعليقات
+          </Link>
         </div>
       </div>
+
+      <AdminStatsStrip />
 
       {/* Notifications */}
       {msg && (
