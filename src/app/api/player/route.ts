@@ -1313,13 +1313,7 @@ export async function GET(req: NextRequest) {
 </head>
 <body>
   <video id="player" playsinline controls preload="auto">
-    <source src="${streamUrl}" type="video/mp4" size="1080" />${
-      streamUrl.includes("/h.mp4")
-        ? `
-    <source src="${streamUrl.replace("/h.mp4", "/m.mp4")}" type="video/mp4" size="720" />
-    <source src="${streamUrl.replace("/h.mp4", "/l.mp4")}" type="video/mp4" size="480" />`
-        : ""
-    }
+    <source src="${streamUrl}" type="video/mp4" size="1080" />
     متصفحك لا يدعم تشغيل هذا الفيديو.
   </video>
 
