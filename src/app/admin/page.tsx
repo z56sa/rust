@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PlusCircle, Film, Tv, Video, CheckCircle2, AlertCircle, RefreshCw, ShieldAlert, Sparkles, DownloadCloud, Play, MessageSquare } from "lucide-react";
 import { AdminStatsStrip } from "@/components/AdminStatsStrip";
+import { QuickAnimeImport } from "@/components/QuickAnimeImport";
 
 interface AnimeItem {
   id: string;
@@ -968,6 +969,16 @@ export default function AdminDashboardPage() {
                   <option key={a.id} value={`${a.title} (${a.slug})`} />
                 ))}
               </datalist>
+              <QuickAnimeImport
+                onImported={(a) => {
+                  setAnimesList((prev) => [
+                    { id: a.id, slug: a.slug, title: a.title, poster: "", rating: 0, status: "مستمر", type: "TV" },
+                    ...prev,
+                  ]);
+                  setScraperForm((prev) => ({ ...prev, animeId: a.id }));
+                  setMsg({ type: "success", text: `تم استيراد "${a.title}" وتحديده تلقائياً في القائمة!` });
+                }}
+              />
               <select
                 value={scraperForm.animeId}
                 onChange={(e) => setScraperForm({ ...scraperForm, animeId: e.target.value })}
