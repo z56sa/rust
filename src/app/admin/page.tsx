@@ -935,17 +935,46 @@ export default function AdminDashboardPage() {
             }}
             className="space-y-4 max-w-2xl"
           >
-            <div>
-              <label className="block text-xs font-bold text-gray-300 mb-1">
-                اختر الأنمي المستهدف في موقعك:
+            <div className="space-y-2">
+              <label className="block text-xs font-bold text-gray-300">
+                اختر أو اكتب اسم الأنمي المستهدف:
               </label>
+              <input
+                type="text"
+                list="rea-anime-datalist"
+                placeholder="اكتب اسم الأنمي هنا (مثل: One Piece أو Dragon Ball)..."
+                onChange={(e) => {
+                  const val = e.target.value.trim().toLowerCase();
+                  if (!val) {
+                    setScraperForm({ ...scraperForm, animeId: "" });
+                    return;
+                  }
+                  const match = animesList.find(
+                    (a) =>
+                      a.title.toLowerCase() === val ||
+                      a.slug.toLowerCase() === val ||
+                      `${a.title} (${a.slug})`.toLowerCase() === val ||
+                      a.title.toLowerCase().includes(val) ||
+                      a.slug.toLowerCase().includes(val)
+                  );
+                  if (match) {
+                    setScraperForm({ ...scraperForm, animeId: match.id });
+                  }
+                }}
+                className="w-full bg-[#181d2e] border border-gray-700 focus:border-purple-500 rounded-xl p-3 text-white text-xs focus:outline-none"
+              />
+              <datalist id="rea-anime-datalist">
+                {animesList.map((a) => (
+                  <option key={a.id} value={`${a.title} (${a.slug})`} />
+                ))}
+              </datalist>
               <select
                 value={scraperForm.animeId}
                 onChange={(e) => setScraperForm({ ...scraperForm, animeId: e.target.value })}
                 required
-                className="w-full bg-[#181d2e] border border-gray-700 rounded-xl p-3 text-white text-xs"
+                className="w-full bg-[#181d2e] border border-gray-700 rounded-xl p-2.5 text-zinc-300 text-xs"
               >
-                <option value="">-- اختر الأنمي --</option>
+                <option value="">-- أو اختر من القائمة --</option>
                 {animesList.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.title} ({a.slug})
