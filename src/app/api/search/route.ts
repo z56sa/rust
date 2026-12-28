@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { readDb as db } from "@/db";
+import { db } from "@/db";
 import { animes } from "@/db/schema";
 import { like, or, and, notInArray, sql } from "drizzle-orm";
 import { posterFor } from "@/lib/animeService";
