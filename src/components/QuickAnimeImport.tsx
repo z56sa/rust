@@ -27,8 +27,8 @@ export function QuickAnimeImport({ onImported }: { onImported?: (a: { id: string
   const [addingId, setAddingId] = useState<number | null>(null);
   const [addedIds, setAddedIds] = useState<Record<number, boolean>>({});
 
-  async function search(e: React.FormEvent) {
-    e.preventDefault();
+  async function search(e?: React.FormEvent | React.MouseEvent | React.KeyboardEvent) {
+    e?.preventDefault?.();
     if (!q.trim()) return;
     setLoading(true);
     try {
@@ -66,23 +66,30 @@ export function QuickAnimeImport({ onImported }: { onImported?: (a: { id: string
           اكتب اسم أي أنمي (مثل <span className="text-zinc-200 font-mono">Spirit Circle</span>) ليُضاف تلقائياً مع البوستر والبنر والقصة والتقييم.
         </p>
       </div>
-      <form onSubmit={search} className="flex gap-2">
+      <div className="flex gap-2">
         <input
           type="text"
           value={q}
           onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              search(e);
+            }
+          }}
           placeholder="ابحث باسم الأنمي لإضافته فوراً..."
           className="flex-1 bg-zinc-950/80 border border-zinc-700 focus:border-purple-500 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none"
         />
         <button
-          type="submit"
+          type="button"
+          onClick={search}
           disabled={loading}
           className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
         >
           {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
           بحث
         </button>
-      </form>
+      </div>
       {results.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pt-1">
           {results.map((r) => (
