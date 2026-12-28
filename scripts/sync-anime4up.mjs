@@ -12,7 +12,7 @@ import path from "node:path";
 import { resolveDatabaseUrl, createSql } from "./pg-client.mjs";
 
 const apply = process.argv.includes("--apply");
-const baseUrl = (process.env.ANIME4UP_URL || "https://4x.xnvnex4.shop/").replace(/\/+$/, "") + "/";
+const baseUrl = (process.env.ANIME4UP_URL || "https://4v.yxqyziq.shop/").replace(/\/+$/, "") + "/";
 
 const env = {};
 const envPath = path.join(process.cwd(), ".env");
