@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { Navbar, Footer } from "@/components/LayoutElements";
 import { ScrollToTop } from "@/components/ScrollToTop";
+import { ImageGuard } from "@/components/ImageGuard";
 
 export const metadata: Metadata = {
   title: "انمي راست | AnimeRust - منصة الأنمي",
@@ -34,6 +35,7 @@ export default function RootLayout({
         </main>
         <Footer />
         <ScrollToTop />
+        <ImageGuard />
       </body>
     </html>
   );
