@@ -4,6 +4,7 @@ import { animes, episodes } from "@/db/schema";
 import { and, eq, like, sql } from "drizzle-orm";
 import { parseEpisodeNumber } from "@/lib/episodeNumber";
 import { isBlockedSlug } from "@/lib/contentBlocklist";
+import { isMaintenanceAuthorized } from "@/lib/session";
 
 // Anime Slayer reports timestamps as "2026-12-05  21:28:12" (two spaces), which
 // Date.parse does not accept verbatim. Normalise before comparing.
@@ -26,12 +27,7 @@ export const runtime = "nodejs";
 // Same maintenance key used by /api/admin/fix-db. These endpoints are only
 // called by local maintenance scripts, never from the public UI.
 function isAuthorized(req: NextRequest) {
-  const key =
-    req.nextUrl.searchParams.get("key") ||
-    req.headers.get("x-admin-key") ||
-    "";
-  const expected = process.env.ADMIN_MAINTENANCE_KEY || "rust-fix-2026";
-  return key.length === expected.length && key === expected;
+  return isMaintenanceAuthorized(req);
 }
 
 type StoredRow = {

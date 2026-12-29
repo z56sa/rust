@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { client } from "@/db";
+import { isMaintenanceAuthorized } from "@/lib/session";
 import posterMapData from "@/data/animePosterMap.json";
 import posterOverridesData from "@/data/animePosterOverrides.json";
 import extraPostersData from "@/data/animeExtraPosters.json";
@@ -32,7 +33,7 @@ export async function GET(req: NextRequest) {
   const key = searchParams.get("key");
   const action = searchParams.get("action") || "diagnose";
 
-  if (key !== SECRET_KEY) {
+  if (!isMaintenanceAuthorized(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -707,7 +708,7 @@ export async function GET(req: NextRequest) {
 // with a planned-episode list ends up with exactly the episodes that exist.
 export async function POST(req: NextRequest) {
   const { searchParams } = new URL(req.url);
-  if (searchParams.get("key") !== SECRET_KEY) {
+  if (!isMaintenanceAuthorized(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
