@@ -112,7 +112,7 @@ export function isMaintenanceAuthorized(req: Request): boolean {
       req.headers.get("x-admin-key") ||
       req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ||
       "";
-    if (!key) return false;
+    if (!key || !MAINTENANCE_KEY) return false;
     const a = Buffer.from(key);
     const b = Buffer.from(MAINTENANCE_KEY);
     return a.length === b.length && crypto.timingSafeEqual(a, b);
