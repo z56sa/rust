@@ -20,6 +20,7 @@ const SLAYER_MISS_TTL = 1000 * 60 * 10;
 // Stream URLs carry a ~24h signed token. Caching them for six hours keeps
 // playback instant and protects the relay IP from Anime Slayer's rate limit.
 const CACHE_TTL = 1000 * 60 * 60 * 6;
+const debugLog = (...args: unknown[]) => { if (process.env.DEBUG_PLAYER === "1") console.log(...args); };
 
 let streamCacheTableReady = false;
 async function ensureStreamCacheTable() {
@@ -599,12 +600,12 @@ async function resolveSlayerStream(
   const cacheKey = `slayer_${slug}_${epNum}_${realNum}`;
   const cached = streamCache.get(cacheKey);
   if (cached && Date.now() - cached.time < CACHE_TTL) {
-    console.log(`[Slayer] Cache HIT for ${slug} ep${epNum}`);
+    debugLog(`[Slayer] Cache HIT for ${slug} ep${epNum}`);
     return { url: cached.url, definitive: true };
   }
   const dbCached = await readDbStreamCache(cacheKey);
   if (dbCached) {
-    console.log(`[Slayer] DB Cache HIT for ${slug} ep${epNum}`);
+    debugLog(`[Slayer] DB Cache HIT for ${slug} ep${epNum}`);
     return { url: dbCached, definitive: true };
   }
 
@@ -622,10 +623,10 @@ async function resolveSlayerStream(
     SLAYER_BLOCKED.has(baseSlug) ||
     SLAYER_BLOCKED.has(blockedBase)
   ) {
-    console.log(`[Slayer] No matching Arabic entry for ${slug}`);
+    debugLog(`[Slayer] No matching Arabic entry for ${slug}`);
     return { url: null, definitive: true };
   }
-  console.log(`[Slayer] Starting resolution: slug=${slug} ep=${epNum} base=${base}`);
+  debugLog(`[Slayer] Starting resolution: slug=${slug} ep=${epNum} base=${base}`);
 
   try {
     const runtimeMap = await getRuntimeSlayerMap();
@@ -634,7 +635,7 @@ async function resolveSlayerStream(
       (baseSlug !== slug ? mapLookup(baseSlug, runtimeMap) : undefined);
     let foundDynamically = false;
     let relaxedAccept = false;
-    console.log(`[Slayer] Direct map lookup: slayerAnimeId=${slayerAnimeId ?? "NOT FOUND"}`);
+    debugLog(`[Slayer] Direct map lookup: slayerAnimeId=${slayerAnimeId ?? "NOT FOUND"}`);
 
     // The database title is the cleanest search string, but only trust it when
     // it describes the same title as the slug: a stale database title (or a
@@ -739,7 +740,7 @@ async function resolveSlayerStream(
           c && c.length >= 2 && all.findIndex((x) => x.toLowerCase() === c.toLowerCase()) === i
       );
 
-      console.log(`[Slayer] Dynamic search candidates:`, searchCandidates);
+      debugLog(`[Slayer] Dynamic search candidates:`, searchCandidates);
 
       for (const cand of searchCandidates) {
         if (!cand || cand.length < 2) continue;
@@ -748,12 +749,12 @@ async function resolveSlayerStream(
           `${base}animes/get-published-animes?json=${encodeURIComponent(searchPayload)}`,
           { headers: SLAYER_HEADERS, signal: AbortSignal.timeout(6000) }
         );
-        console.log(`[Slayer] Search "${cand}" => status=${searchRes.status}`);
+        debugLog(`[Slayer] Search "${cand}" => status=${searchRes.status}`);
         if (!searchRes.ok) providerSearchFailed = true;
         if (searchRes.ok) {
           const json = await searchRes.json();
           const hits = json.response?.data || [];
-          console.log(`[Slayer] Search "${cand}" => hits=${hits.length}`);
+          debugLog(`[Slayer] Search "${cand}" => hits=${hits.length}`);
           // Never play the wrong show/season: a hit has to share a real title
           // token with the slug/romaji, and its season marker must match.
           // This stops "…-the-final-season" from resolving to season one.
@@ -782,7 +783,7 @@ async function resolveSlayerStream(
           if (match) {
             slayerAnimeId = match.anime_id;
             foundDynamically = true;
-            console.log(`[Slayer] Dynamic match: "${match.anime_name}" => id=${slayerAnimeId}`);
+            debugLog(`[Slayer] Dynamic match: "${match.anime_name}" => id=${slayerAnimeId}`);
             break;
           }
           // Some shows are only listed under their Japanese name ("Tower of
@@ -828,13 +829,13 @@ async function resolveSlayerStream(
                 slayerAnimeId = pick.anime_id;
                 foundDynamically = true;
                 relaxedAccept = true;
-                console.log(`[Slayer] Era match: "${pick.anime_name}" (${pick.anime_release_year}) => id=${slayerAnimeId}`);
+                debugLog(`[Slayer] Era match: "${pick.anime_name}" (${pick.anime_release_year}) => id=${slayerAnimeId}`);
                 break;
               }
-              console.log(`[Slayer] Ambiguous era hits for "${cand}" (${pool.length}), skipping`);
+              debugLog(`[Slayer] Ambiguous era hits for "${cand}" (${pool.length}), skipping`);
             }
           }
-          console.log(`[Slayer] No season-safe hit for "${cand}"`);
+          debugLog(`[Slayer] No season-safe hit for "${cand}"`);
         }
         // Space out provider calls: bursts are what trigger its rate limit.
         await new Promise((resolve) => setTimeout(resolve, 250));
@@ -842,23 +843,23 @@ async function resolveSlayerStream(
     }
 
     if (!slayerAnimeId) {
-      console.log(`[Slayer] FAILED: No anime ID found for slug=${slug}`);
+      debugLog(`[Slayer] FAILED: No anime ID found for slug=${slug}`);
       return { url: null, definitive: !providerSearchFailed };
     }
 
     // Fetch episodes for this anime
-    console.log(`[Slayer] Fetching details for animeId=${slayerAnimeId}...`);
+    debugLog(`[Slayer] Fetching details for animeId=${slayerAnimeId}...`);
     const detailsRes = await fetch(
       `${base}anime/get-anime-details?anime_id=${slayerAnimeId}&fetch_episodes=Yes&more_info=No`,
       { headers: SLAYER_HEADERS, signal: AbortSignal.timeout(8000) }
     );
-    console.log(`[Slayer] detailsRes status=${detailsRes.status}`);
+    debugLog(`[Slayer] detailsRes status=${detailsRes.status}`);
     if (!detailsRes.ok) {
       const errBody = await detailsRes.text().catch(() => "");
-      console.log(
+      debugLog(
         `[Slayer] detailsRes headers server=${detailsRes.headers.get("server")} cf-ray=${detailsRes.headers.get("cf-ray")} type=${detailsRes.headers.get("content-type")} body=${errBody.slice(0, 220)}`
       );
-      console.log(`[Slayer] FAILED: details fetch not ok`);
+      debugLog(`[Slayer] FAILED: details fetch not ok`);
       return { url: null, definitive: false };
     }
     const detailsJson = await detailsRes.json();
@@ -879,17 +880,17 @@ async function resolveSlayerStream(
           detailsFormatOk &&
           matchesTitle(detailsName);
       if (!detailsOk) {
-        console.log(`[Slayer] REJECTED id=${slayerAnimeId} "${detailsName}" for slug=${slug}`);
+        debugLog(`[Slayer] REJECTED id=${slayerAnimeId} "${detailsName}" for slug=${slug}`);
         return { url: null, definitive: true };
       }
     } else if (wantedSeason && !seasonCompatible(detailsName, detailsYear)) {
       // Curated ids are normally right, but a stale entry can point at another
       // season of the same show. Never stream a season the URL did not ask for.
-      console.log(`[Slayer] REJECTED id=${slayerAnimeId} "${detailsName}" (season) for slug=${slug}`);
+      debugLog(`[Slayer] REJECTED id=${slayerAnimeId} "${detailsName}" (season) for slug=${slug}`);
       return { url: null, definitive: true };
     }
     const eps = detailsJson.response?.episodes?.data || detailsJson.response?.episodes || [];
-    console.log(`[Slayer] Episodes count=${eps.length}`);
+    debugLog(`[Slayer] Episodes count=${eps.length}`);
 
     // `episode_number` is the provider index (it skips gaps, e.g. Conan's
     // real 1218 is index 1192). The real number also appears in
@@ -905,44 +906,44 @@ async function resolveSlayerStream(
       eps.find((e: any) => String(e.episode_number) === String(epNum)) ||
       eps.find((e: any) => realNumberOf(e.episode_name) === Number(epNum));
     if (!targetEp) {
-      console.log(`[Slayer] FAILED: ep ${epNum} not found in episodes list`);
+      debugLog(`[Slayer] FAILED: ep ${epNum} not found in episodes list`);
       return { url: null, definitive: true };
     }
-    console.log(`[Slayer] Target ep found: ep_id=${targetEp.episode_id}`);
+    debugLog(`[Slayer] Target ep found: ep_id=${targetEp.episode_id}`);
 
     const cdnUrl = targetEp.episode_urls?.find((u: any) => u.episode_server_name === "cdn")?.episode_url;
     if (!cdnUrl) {
-      console.log(`[Slayer] FAILED: no cdn URL in ep urls:`, JSON.stringify(targetEp.episode_urls?.map((u:any)=>u.episode_server_name)));
+      debugLog(`[Slayer] FAILED: no cdn URL in ep urls:`, JSON.stringify(targetEp.episode_urls?.map((u:any)=>u.episode_server_name)));
       return { url: null, definitive: false };
     }
-    console.log(`[Slayer] CDN URL found: ${cdnUrl.substring(0, 80)}...`);
+    debugLog(`[Slayer] CDN URL found: ${cdnUrl.substring(0, 80)}...`);
 
     const parsed = new URL(cdnUrl);
     const fVal = parsed.searchParams.get("f");
     const eVal = parsed.searchParams.get("e");
     if (!fVal || !eVal) {
-      console.log(`[Slayer] FAILED: missing f/e params in CDN URL`);
+      debugLog(`[Slayer] FAILED: missing f/e params in CDN URL`);
       return { url: null, definitive: false };
     }
 
     // 1. Fetch dynamic google.php seed
-    console.log(`[Slayer] Fetching google.php seed...`);
+    debugLog(`[Slayer] Fetching google.php seed...`);
     const seedRes = await fetch(`${base}google.php`, {
       headers: SLAYER_HEADERS,
       signal: AbortSignal.timeout(6000),
     });
-    console.log(`[Slayer] google.php status=${seedRes.status}`);
+    debugLog(`[Slayer] google.php status=${seedRes.status}`);
     if (!seedRes.ok) {
-      console.log(`[Slayer] FAILED: google.php not ok`);
+      debugLog(`[Slayer] FAILED: google.php not ok`);
       return { url: null, definitive: false };
     }
     const seed = (await seedRes.text()).trim();
-    console.log(`[Slayer] seed="${seed}" len=${seed.length}`);
+    debugLog(`[Slayer] seed="${seed}" len=${seed.length}`);
 
     // 2. Derive AES Key
     const keyStr = (seed.slice(0, 10) + SLAYER_APK_CERT.slice(0, 22)).slice(0, 16);
     const keyBytes = Buffer.from(keyStr, "utf-8");
-    console.log(`[Slayer] AES key derived (len=${keyStr.length})`);
+    debugLog(`[Slayer] AES key derived (len=${keyStr.length})`);
 
     // 3. Encrypt compact native payload
     const nativeJson = JSON.stringify({
@@ -959,7 +960,7 @@ async function resolveSlayerStream(
     const infStr = JSON.stringify({ a: b64Enc, b: seed });
 
     // 4. POST to v-qs.php
-    console.log(`[Slayer] Posting to v-qs.php...`);
+    debugLog(`[Slayer] Posting to v-qs.php...`);
     const body = new URLSearchParams({ f: fVal, e: eVal, inf: infStr });
     const vqsRes = await fetch(`${base}v-qs.php`, {
       method: "POST",
@@ -968,23 +969,23 @@ async function resolveSlayerStream(
       signal: AbortSignal.timeout(8000),
     });
 
-    console.log(`[Slayer] v-qs.php status=${vqsRes.status}`);
+    debugLog(`[Slayer] v-qs.php status=${vqsRes.status}`);
     if (!vqsRes.ok) {
-      console.log(`[Slayer] FAILED: v-qs.php not ok`);
+      debugLog(`[Slayer] FAILED: v-qs.php not ok`);
       return { url: null, definitive: false };
     }
     const rawB64 = (await vqsRes.text()).trim();
-    console.log(`[Slayer] rawB64 length=${rawB64.length} preview=${rawB64.substring(0,30)}`);
+    debugLog(`[Slayer] rawB64 length=${rawB64.length} preview=${rawB64.substring(0,30)}`);
     if (!rawB64) {
-      console.log(`[Slayer] FAILED: empty v-qs response`);
+      debugLog(`[Slayer] FAILED: empty v-qs response`);
       return { url: null, definitive: false };
     }
 
     // 5. Decrypt RNCryptor v3 envelope
     const envelope = Buffer.from(rawB64, "base64");
-    console.log(`[Slayer] envelope length=${envelope.length}`);
+    debugLog(`[Slayer] envelope length=${envelope.length}`);
     if (envelope.length <= 66) {
-      console.log(`[Slayer] FAILED: envelope too short`);
+      debugLog(`[Slayer] FAILED: envelope too short`);
       return { url: null, definitive: false };
     }
 
@@ -999,13 +1000,13 @@ async function resolveSlayerStream(
     const decrypted = pkcs7Unpad(decryptedPadded);
     const streamList = JSON.parse(decrypted.toString("utf-8"));
 
-    console.log(`[Slayer] Decrypted streamList count=${Array.isArray(streamList) ? streamList.length : "NOT ARRAY"}`);
+    debugLog(`[Slayer] Decrypted streamList count=${Array.isArray(streamList) ? streamList.length : "NOT ARRAY"}`);
 
     if (Array.isArray(streamList) && streamList.length > 0) {
       // Pick highest quality (last item or h.mp4)
       const highStream = streamList.find((s: any) => s.file && s.file.includes("/h.mp4")) || streamList[streamList.length - 1];
       if (highStream?.file) {
-        console.log(`[Slayer] SUCCESS: stream URL=${highStream.file.substring(0,60)}...`);
+        debugLog(`[Slayer] SUCCESS: stream URL=${highStream.file.substring(0,60)}...`);
         const realQualities: { size: number; url: string }[] = [];
         for (const item of streamList) {
           const f = typeof item?.file === "string" ? item.file : "";
@@ -1025,7 +1026,7 @@ async function resolveSlayerStream(
       }
     }
 
-    console.log(`[Slayer] FAILED: no valid file in streamList`);
+    debugLog(`[Slayer] FAILED: no valid file in streamList`);
   } catch (err: any) {
     console.error(`[Slayer] EXCEPTION slug=${slug} ep=${epNum}:`, err?.message);
   }
