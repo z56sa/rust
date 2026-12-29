@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 
 export const SESSION_COOKIE = "rust_session";
 export const LEGACY_SESSION_COOKIE = "user_session";
-export const MAINTENANCE_KEY = process.env.ADMIN_MAINTENANCE_KEY || "rust-fix-2026";
+export const MAINTENANCE_KEY = process.env.ADMIN_MAINTENANCE_KEY || "";
 
 export type SessionUser = {
   id: string;
