@@ -20,7 +20,7 @@ jobs:
       NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
       RELAY_URL: https://rust-anime.hi423179.workers.dev
       SLAYER_BASE: https://rust-anime.hi423179.workers.dev/
-      ANIME4UP_URL: https://4v.yxqyziq.shop/
+      ANIME4UP_URL: https://animee4up.com/
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -39,5 +39,5 @@ jobs:
         continue-on-error: true
 
       - name: Sync Anime Slayer catalogue & episodes
-        run: node scripts/sync-slayer.mjs --ongoing --apply --max-new=300 --limit=100
+        run: node scripts/sync-slayer.mjs --ongoing --apply --max-new=30 --limit=20
         continue-on-error: true
