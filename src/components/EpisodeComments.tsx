@@ -25,6 +25,7 @@ export function EpisodeComments({
   episodeNumber: number;
 }) {
   const [comments, setComments] = useState<CommentItem[]>([]);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [content, setContent] = useState("");
   const [authorName, setAuthorName] = useState("");
   const [isSpoiler, setIsSpoiler] = useState(false);
@@ -40,7 +41,9 @@ export function EpisodeComments({
     fetch(`/api/comments?slug=${encodeURIComponent(animeSlug)}&episode=${episodeNumber}`)
       .then((r) => r.json())
       .then((d) => {
-        if (active && Array.isArray(d.comments)) setComments(d.comments);
+        if (!active) return;
+        if (Array.isArray(d.comments)) setComments(d.comments);
+        setCurrentUserId(d.currentUserId || null);
       })
       .catch(() => {});
     return () => {
@@ -177,45 +180,60 @@ export function EpisodeComments({
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-3">
-        <input
-          type="text"
-          value={authorName}
-          onChange={(e) => setAuthorName(e.target.value)}
-          placeholder="اسمك (اختياري إذا لم تسجل الدخول)"
-          className="w-full sm:w-64 px-3 py-2 rounded-xl bg-zinc-950/70 border border-zinc-800 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500"
-        />
-        <textarea
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
-          rows={3}
-          placeholder="شارك رأيك حول الحلقة..."
-          className="w-full px-3 py-2.5 rounded-xl bg-zinc-950/70 border border-zinc-800 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500"
-        />
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => setIsSpoiler((s) => !s)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${
-              isSpoiler
-                ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
-                : "bg-zinc-800 text-zinc-400 hover:text-white border border-transparent"
-            }`}
-          >
-            {isSpoiler ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-            {isSpoiler ? "يحتوي على حرق أحداث (مفعّل)" : "تحديد كحرق أحداث (Spoiler)"}
-          </button>
-          <button
-            type="submit"
-            disabled={sending || !content.trim()}
-            className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-black font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
-          >
-            <Send className="w-3.5 h-3.5" />
-            {sending ? "جاري الإرسال..." : "إرسال التعليق"}
-          </button>
+      {currentUserId ? (
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <textarea
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            rows={3}
+            placeholder="شارك رأيك حول الحلقة..."
+            className="w-full px-3 py-2.5 rounded-xl bg-zinc-950/70 border border-zinc-800 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500"
+          />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => setIsSpoiler((s) => !s)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${
+                isSpoiler
+                  ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                  : "bg-zinc-800 text-zinc-400 hover:text-white border border-transparent"
+              }`}
+            >
+              {isSpoiler ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+              {isSpoiler ? "يحتوي على حرق أحداث (مفعّل)" : "تحديد كحرق أحداث (Spoiler)"}
+            </button>
+            <button
+              type="submit"
+              disabled={sending || !content.trim()}
+              className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-black font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <Send className="w-3.5 h-3.5" />
+              {sending ? "جاري الإرسال..." : "إرسال التعليق"}
+            </button>
+          </div>
+          {error && <p className="text-xs text-rose-400">{error}</p>}
+        </form>
+      ) : (
+        <div className="bg-zinc-950/60 border border-zinc-800/80 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-zinc-300">
+            سجّل دخولك أو أنشئ حساباً لتتمكن من إضافة تعليق أو الرد أو الإعجاب.
+          </p>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/login"
+              className="px-3.5 py-1.5 rounded-lg bg-white text-black text-xs font-bold hover:bg-zinc-200 transition"
+            >
+              تسجيل الدخول
+            </Link>
+            <Link
+              href="/register"
+              className="px-3.5 py-1.5 rounded-lg bg-zinc-800 text-white text-xs font-bold hover:bg-zinc-700 transition"
+            >
+              إنشاء حساب
+            </Link>
+          </div>
         </div>
-        {error && <p className="text-xs text-rose-400">{error}</p>}
-      </form>
+      )}
 
       <div className="space-y-3 pt-2">
         {topLevel.length === 0 ? (

@@ -101,6 +101,9 @@ async function detectSpoilerWithGemini(slug: string, episode: number, content: s
 export async function POST(req: NextRequest) {
   await ensureTable();
   const session = await getSession();
+  if (!session) {
+    return NextResponse.json({ ok: false, error: "يجب تسجيل الدخول أولاً لإضافة تعليق" }, { status: 401 });
+  }
   const body = await req.json().catch(() => ({}));
   const slug = String(body.slug || "").trim();
   const ep = Number(body.episode || 1);
@@ -162,6 +165,10 @@ export async function DELETE(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   await ensureTable();
+  const session = await getSession();
+  if (!session) {
+    return NextResponse.json({ ok: false, error: "يجب تسجيل الدخول أولاً" }, { status: 401 });
+  }
   const body = await req.json().catch(() => ({}));
   const id = String(body.id || "").trim();
   const action = String(body.action || "spoiler");
